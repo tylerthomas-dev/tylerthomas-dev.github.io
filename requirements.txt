@@ -1,0 +1,6 @@
+# Analysis scripts and tests only. The live website has no build step or Python dependency.
+# Versions are pinned because CI verifies the committed dataset is byte-for-byte reproducible,
+# and NumPy does not guarantee identical random streams across releases.
+numpy==2.5.3
+pandas==3.0.5
+pytest==9.1.1

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Generated locally (not part of the site)
+output/
+*.db
+*.sqlite
+
+# Node / tooling
+node_modules/
+.lighthouseci/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

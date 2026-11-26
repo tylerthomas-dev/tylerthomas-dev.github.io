@@ -1,0 +1,11 @@
+{
+  "name": "tylerthomas-dev.github.io",
+  "private": true,
+  "description": "Portfolio site and analytics demos. No runtime or build dependencies; Node is only used to run the JavaScript unit tests.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"tests/js/*.test.mjs\"",
+    "serve": "python3 -m http.server 8000"
+  }
+}
