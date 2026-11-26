@@ -12,7 +12,7 @@
 -- KPI definitions (identical to the dashboard and to generate_data.py):
 --   on-time rate   = delivered orders with actual <= promised / delivered orders
 --   late rate      = 1 - on-time rate (delivered orders only)
---   fulfilment days = actual_delivery_date - order_date (delivered orders only)
+--   fulfillment days = actual_delivery_date - order_date (delivered orders only)
 --   order value    = SUM(order_value) excluding cancelled orders
 --   inventory risk = Critical if inventory_level < quantity,
 --                    Low if inventory_level < reorder_point, else Healthy

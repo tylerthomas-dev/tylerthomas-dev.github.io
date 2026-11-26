@@ -6,7 +6,7 @@
 const root = document.documentElement;
 
 /* ---------- Theme ---------- */
-export function initTheme() {
+function initTheme() {
   const btns = document.querySelectorAll("[data-theme-toggle]");
   const sync = () => {
     const dark = root.dataset.theme !== "light";
@@ -31,7 +31,7 @@ export function initTheme() {
 }
 
 /* ---------- Navigation ---------- */
-export function initNav() {
+function initNav() {
   const nav = document.querySelector(".nav");
   if (!nav) return;
   const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 8);
@@ -75,7 +75,7 @@ export function initActiveSection() {
 }
 
 /* ---------- Scroll progress ---------- */
-export function initScrollProgress() {
+function initScrollProgress() {
   const bar = document.querySelector(".scroll-progress");
   if (!bar) return;
   let ticking = false;
@@ -129,7 +129,7 @@ export const escapeHTML = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const SQL_KW = /\b(SELECT|FROM|WHERE|JOIN|LEFT|INNER|CROSS|ON|GROUP|BY|ORDER|HAVING|WITH|AS|CASE|WHEN|THEN|ELSE|END|AND|OR|NOT|IN|IS|NULL|DISTINCT|LIMIT|OVER|PARTITION|ROWS|BETWEEN|PRECEDING|CURRENT|ROW|WINDOW|DESC|ASC|UNION|ALL|INSERT|INTO|VALUES|CREATE|TABLE|PRIMARY|KEY|DATE|INTEGER|TEXT|REAL)\b/g;
-const SQL_FN = /\b(COUNT|SUM|AVG|MIN|MAX|ROUND|RANK|DENSE_RANK|ROW_NUMBER|LAG|LEAD|NTILE|COALESCE|julianday|strftime|date|MIN|CAST|NULLIF)(?=\s*\()/g;
+const SQL_FN = /\b(COUNT|SUM|AVG|MIN|MAX|ROUND|RANK|DENSE_RANK|ROW_NUMBER|LAG|LEAD|NTILE|COALESCE|julianday|strftime|date|datetime|CAST|NULLIF)(?=\s*\()/g;
 
 /** Tiny, safe SQL highlighter (escapes first, then wraps tokens). */
 export function highlightSQL(sql) {
@@ -150,4 +150,38 @@ export function highlightSQL(sql) {
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); toast("Copied to clipboard"); }
   catch { toast("Copy failed — select the text manually"); }
+}
+
+/**
+ * Tabbed viewer for a .sql file split on "-- name: <id>" markers.
+ * Shared by the supply chain and A/B testing pages (keyboard: ←/→ between tabs).
+ */
+export async function initSQLViewer(url, { tabs, code, copy, initial = 0 }) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const parts = (await res.text()).split(/^-- name:\s*(\w+)\s*$/m);
+    const queries = [];
+    for (let i = 1; i < parts.length; i += 2) queries.push([parts[i], parts[i + 1].trim()]);
+    let active = 0;
+    const show = (i) => {
+      active = i;
+      [...tabs.children].forEach((t, j) => { t.setAttribute("aria-selected", String(j === i)); t.tabIndex = j === i ? 0 : -1; });
+      code.innerHTML = `<code>${highlightSQL(queries[i][1])}</code>`;
+      code.setAttribute("aria-labelledby", tabs.children[i].id);
+    };
+    tabs.innerHTML = queries.map(([name]) =>
+      `<button class="tab" role="tab" type="button" id="tab-${name}" aria-controls="${code.id}">${name}</button>`).join("");
+    [...tabs.children].forEach((t, i) => t.addEventListener("click", () => show(i)));
+    tabs.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const n = (active + (e.key === "ArrowRight" ? 1 : -1) + queries.length) % queries.length;
+      show(n);
+      tabs.children[n].focus();
+    });
+    copy?.addEventListener("click", () => copyText(queries[active][1]));
+    show(Math.min(initial, queries.length - 1));
+  } catch {
+    code.textContent = "Could not load the SQL file. It is available in the GitHub repository.";
+  }
 }

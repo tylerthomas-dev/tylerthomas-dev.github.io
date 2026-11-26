@@ -1,7 +1,7 @@
 /**
  * A/B Testing Lab — UI layer. All statistics live in stats.js (unit-tested).
  */
-import { initChrome, highlightSQL, copyText, escapeHTML, toast } from "../../assets/js/site.js";
+import { initChrome, initSQLViewer, escapeHTML, toast } from "../../assets/js/site.js";
 import { loadChart, palette, axes, track, alpha as rgba, css } from "../../assets/js/charts.js";
 import * as S from "./stats.js";
 
@@ -283,6 +283,7 @@ function markPreset(name) {
   [...$("#presets").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.preset === name)));
 }
 
+$("#inputs").addEventListener("submit", (e) => e.preventDefault());
 $("#inputs").addEventListener("input", () => { markPreset(null); scheduleUpdate(); });
 $("#inputs").addEventListener("change", scheduleUpdate);
 $("#presets").addEventListener("click", (e) => {
@@ -294,39 +295,10 @@ $("#presets").addEventListener("click", (e) => {
 });
 $("#reset").addEventListener("click", () => { setInputs(S.DEFAULTS); markPreset("default"); update(); toast("Reset to defaults"); });
 
-/* ---------------- SQL viewer ---------------- */
-async function initSQL() {
-  const tabs = $("#sql-tabs"), code = $("#sql-code");
-  try {
-    const text = await (await fetch(new URL("./analysis.sql", import.meta.url))).text();
-    const parts = text.split(/^-- name:\s*(\w+)\s*$/m);
-    const q = [];
-    for (let i = 1; i < parts.length; i += 2) q.push([parts[i], parts[i + 1].trim()]);
-    let active = 0;
-    const show = (i) => {
-      active = i;
-      [...tabs.children].forEach((t, j) => { t.setAttribute("aria-selected", String(j === i)); t.tabIndex = j === i ? 0 : -1; });
-      code.innerHTML = `<code>${highlightSQL(q[i][1])}</code>`;
-      code.setAttribute("aria-labelledby", tabs.children[i].id);
-    };
-    tabs.innerHTML = q.map(([n]) => `<button class="tab" role="tab" type="button" id="tab-${n}" aria-controls="sql-code">${n}</button>`).join("");
-    [...tabs.children].forEach((t, i) => t.addEventListener("click", () => show(i)));
-    tabs.addEventListener("keydown", (e) => {
-      if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
-      const n = (active + (e.key === "ArrowRight" ? 1 : -1) + q.length) % q.length;
-      show(n); tabs.children[n].focus();
-    });
-    $("#sql-copy").addEventListener("click", () => copyText(q[active][1]));
-    show(1);
-  } catch {
-    code.textContent = "Could not load analysis.sql — view it on GitHub.";
-  }
-}
-
 /* ---------------- Boot ---------------- */
 setInputs(S.DEFAULTS);
 update();
-initSQL();
+initSQLViewer(new URL("./analysis.sql", import.meta.url), { tabs: $("#sql-tabs"), code: $("#sql-code"), copy: $("#sql-copy"), initial: 1 });
 loadChart().then((C) => {
   Chart = C;
   createCharts();

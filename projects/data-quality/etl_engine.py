@@ -43,11 +43,11 @@ RULES = {
     "invalid_integer": "Not a whole number",
     "out_of_range": "Value is outside the allowed range",
     "invalid_date": "Not a valid calendar date",
-    "ambiguous_date": "Ambiguous date — day and month could be swapped",
+    "ambiguous_date": "Ambiguous date: day and month could be swapped",
     "invalid_value": "Value is not in the list of allowed values",
     "pattern_mismatch": "Value does not match the required format",
     "exact_duplicate": "Exact duplicate of an earlier row",
-    "duplicate_key_conflict": "Same key as another row with different values — needs manual review",
+    "duplicate_key_conflict": "Same key as another row with different values; needs manual review",
 }
 
 SAMPLE_SCHEMA: dict = {
@@ -237,7 +237,7 @@ def process_records(records: list[list[str]], schema: dict) -> EngineResult:
     res.quality = {"score": 0, "completeness": 0, "validity": 0, "uniqueness": 0}
 
     if not records or all(not h.strip() for h in records[0]):
-        res.fatal = {"rule": "empty_dataset", "message": "The file is empty — no header row was found."}
+        res.fatal = {"rule": "empty_dataset", "message": "The file is empty: no header row was found."}
         return res
     headers = [normalize_header(h) for h in records[0]]
     res.headers = headers

@@ -121,12 +121,10 @@ document.addEventListener("themechange", () => {
 
 export const fmt = {
   int: (v) => Math.round(v).toLocaleString("en-US"),
-  compact: (v) => Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v),
   money: (v) => (Math.abs(v) >= 1e6
     ? "$" + (v / 1e6).toFixed(2) + "M"
     : Math.abs(v) >= 1e3 ? "$" + (v / 1e3).toFixed(1) + "K" : "$" + v.toFixed(0)),
   pct: (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : (v * 100).toFixed(d) + "%"),
-  days: (v, d = 1) => (v == null || Number.isNaN(v) ? "—" : v.toFixed(d) + " d"),
 };
 
 /**

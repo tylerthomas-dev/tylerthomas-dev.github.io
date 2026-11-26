@@ -26,11 +26,11 @@ export const RULES = {
   invalid_integer: "Not a whole number",
   out_of_range: "Value is outside the allowed range",
   invalid_date: "Not a valid calendar date",
-  ambiguous_date: "Ambiguous date — day and month could be swapped",
+  ambiguous_date: "Ambiguous date: day and month could be swapped",
   invalid_value: "Value is not in the list of allowed values",
   pattern_mismatch: "Value does not match the required format",
   exact_duplicate: "Exact duplicate of an earlier row",
-  duplicate_key_conflict: "Same key as another row with different values — needs manual review",
+  duplicate_key_conflict: "Same key as another row with different values; needs manual review",
 };
 
 /** Default schema: the downstream "customer orders" import table. */
@@ -224,7 +224,7 @@ export function processRecords(records, schema = SAMPLE_SCHEMA) {
     quality: { score: 0, completeness: 0, validity: 0, uniqueness: 0 },
   };
   if (!records.length || records[0].every((h) => !h.trim())) {
-    result.fatal = { rule: "empty_dataset", message: "The file is empty — no header row was found." };
+    result.fatal = { rule: "empty_dataset", message: "The file is empty: no header row was found." };
     return result;
   }
   const rawHeaders = records[0];

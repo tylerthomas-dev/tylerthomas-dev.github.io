@@ -50,7 +50,7 @@ async function supplyChain(root) {
     const k = M.computeKpis(D, idx);
     set("orders", fmt.int(k.orders));
     set("otd", fmt.pct(k.onTimeRate));
-    set("fulfil", k.avgFulfilment.toFixed(1) + " d");
+    set("fulfil", k.avgFulfillment.toFixed(1) + " d");
     const ms = M.monthlySeries(D, idx);
     chart.data.labels = ms.map((m) => {
       const [y, mo] = m.month.split("-");
@@ -126,6 +126,7 @@ async function dataQuality(root) {
 async function abTesting(root) {
   const S = await import("../../projects/ab-testing/stats.js");
   const form = root.querySelector("#pv-ab");
+  form.addEventListener("submit", (e) => e.preventDefault());
   const set = (k, v) => { const el = root.querySelector(`[data-ab="${k}"]`); if (el) el.textContent = v; };
   const box = root.querySelector(".pv-ab-verdict");
   const svg = root.querySelector("#pv-ab-ci");

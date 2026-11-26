@@ -3,7 +3,7 @@
  * All calculations live in metrics.js (pure, unit-tested); this file only
  * wires filters → metrics → charts/tables.
  */
-import { initChrome, downloadText, toast, highlightSQL, copyText, escapeHTML } from "../../assets/js/site.js";
+import { initChrome, initSQLViewer, downloadText, toast, escapeHTML } from "../../assets/js/site.js";
 import { revealOnScroll } from "../../assets/js/animations.js";
 import { loadChart, palette, axes, track, fmt, alpha, barLabels } from "../../assets/js/charts.js";
 import * as M from "./metrics.js";
@@ -13,7 +13,6 @@ revealOnScroll();
 
 const $ = (s) => document.querySelector(s);
 const DATA_URL = new URL("../../data/supply_chain_orders.json", import.meta.url);
-const SQL_URL = new URL("./analysis.sql", import.meta.url);
 const icon = (name) => `<svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-${name}"/></svg>`;
 
 const els = {
@@ -75,7 +74,7 @@ function renderKpis(k) {
   set("value", fmt.money(k.value));
   set("otd", fmt.pct(k.onTimeRate));
   set("late", fmt.pct(k.lateRate));
-  set("fulfil", k.avgFulfilment == null ? "—" : k.avgFulfilment.toFixed(1) + " days");
+  set("fulfil", k.avgFulfillment == null ? "—" : k.avgFulfillment.toFixed(1) + " days");
   set("risk", fmt.pct(k.atRiskRate));
 }
 
@@ -138,7 +137,7 @@ function ensureCharts() {
         barLabels: { format: (v) => fmt.pct(v) },
         tooltip: { callbacks: { label: (c) => {
           const w = charts.wh.$rows[c.dataIndex];
-          return [` On-time ${fmt.pct(w.onTimeRate)}`, ` Avg fulfilment ${w.avgFulfilment.toFixed(1)} days`, ` ${fmt.int(w.orders)} orders`];
+          return [` On-time ${fmt.pct(w.onTimeRate)}`, ` Avg fulfillment ${w.avgFulfillment.toFixed(1)} days`, ` ${fmt.int(w.orders)} orders`];
         } } },
       },
     },
@@ -242,7 +241,7 @@ function renderSuppliers(idx) {
       <td>#${r.rank}</td><td><b>${escapeHTML(r.name)}</b></td><td class="num">${fmt.int(r.delivered)}</td>
       <td><span class="meter"><span class="meter__track"><span class="meter__fill" style="width:${(r.onTimeRate * 100).toFixed(1)}%"></span></span><b>${fmt.pct(r.onTimeRate)}</b></span></td>
       <td class="num">${vs}</td><td class="num">${r.avgDaysLate == null ? "—" : r.avgDaysLate.toFixed(1)}</td>
-      <td class="num">${r.avgFulfilment.toFixed(1)} d</td><td><span class="status status--${tierCls}">${r.tier}</span></td></tr>`;
+      <td class="num">${r.avgFulfillment.toFixed(1)} d</td><td><span class="status status--${tierCls}">${r.tier}</span></td></tr>`;
   }).join("");
 }
 
@@ -304,35 +303,6 @@ function reset() {
   toast("Filters reset");
 }
 
-/* ---------------- SQL viewer ---------------- */
-async function initSQL() {
-  const tabs = $("#sql-tabs"), code = $("#sql-code");
-  try {
-    const text = await (await fetch(SQL_URL)).text();
-    const parts = text.split(/^-- name:\s*(\w+)\s*$/m);
-    const queries = [];
-    for (let i = 1; i < parts.length; i += 2) queries.push([parts[i], parts[i + 1].trim()]);
-    let active = 0;
-    const show = (i) => {
-      active = i;
-      [...tabs.children].forEach((t, j) => { t.setAttribute("aria-selected", String(j === i)); t.tabIndex = j === i ? 0 : -1; });
-      code.innerHTML = `<code>${highlightSQL(queries[i][1])}</code>`;
-      code.setAttribute("aria-labelledby", tabs.children[i].id);
-    };
-    tabs.innerHTML = queries.map(([name], i) => `<button class="tab" role="tab" id="tab-${name}" aria-controls="sql-code" type="button">${name}</button>`).join("");
-    [...tabs.children].forEach((t, i) => t.addEventListener("click", () => show(i)));
-    tabs.addEventListener("keydown", (e) => {
-      if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
-      const n = (active + (e.key === "ArrowRight" ? 1 : -1) + queries.length) % queries.length;
-      show(n); tabs.children[n].focus();
-    });
-    $("#sql-copy").addEventListener("click", () => copyText(queries[active][1]));
-    show(1);
-  } catch {
-    code.textContent = "Could not load analysis.sql — view it on GitHub.";
-  }
-}
-
 /* ---------------- Boot ---------------- */
 async function boot() {
   try {
@@ -353,11 +323,12 @@ async function boot() {
   readURL();
   ensureCharts();
 
+  $("#filters").addEventListener("submit", (e) => e.preventDefault());
   els.region.addEventListener("change", () => { populateWarehouses(); update(); });
   for (const k of ["warehouse", "supplier", "category", "from", "to"]) els[k].addEventListener("change", update);
   $("#reset").addEventListener("click", reset);
   $("#export").addEventListener("click", () => {
-    if (!current.length) { toast("Nothing to export — no rows match"); return; }
+    if (!current.length) { toast("Nothing to export: no rows match"); return; }
     const f = readFilters();
     const tag = [f.region, f.warehouse, f.supplier, f.category].filter(Boolean).join("_").replace(/[^\w]+/g, "-").toLowerCase();
     downloadText(`supply-chain-orders${tag ? "_" + tag : ""}.csv`, M.toCSV(D, current));
@@ -376,4 +347,4 @@ async function boot() {
 }
 
 boot();
-initSQL();
+initSQLViewer(new URL("./analysis.sql", import.meta.url), { tabs: $("#sql-tabs"), code: $("#sql-code"), copy: $("#sql-copy"), initial: 1 });

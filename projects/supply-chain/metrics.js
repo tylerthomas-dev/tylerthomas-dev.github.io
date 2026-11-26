@@ -9,7 +9,7 @@
  *   total order value   SUM(order_value) excluding Cancelled
  *   on-time rate        Delivered with actual <= promised / Delivered
  *   late rate           Delivered with actual >  promised / Delivered
- *   avg fulfilment days mean(actual - order_date) over Delivered
+ *   avg fulfillment days mean(actual - order_date) over Delivered
  *   inventory risk      Critical: inventory < quantity; Low: inventory < reorder point
  */
 
@@ -113,7 +113,7 @@ function finish(a) {
     late,
     onTimeRate: a.delivered ? a.onTime / a.delivered : null,
     lateRate: a.delivered ? late / a.delivered : null,
-    avgFulfilment: a.delivered ? a.fulfilSum / a.delivered : null,
+    avgFulfillment: a.delivered ? a.fulfilSum / a.delivered : null,
     avgDaysLate: late ? a.lateDaysSum / late : null,
   };
 }
@@ -147,11 +147,11 @@ export function groupBy(d, idx, column, dictName) {
   return names.map((name, j) => ({ name, ...finish(groups[j]) })).filter((g) => g.orders > 0);
 }
 
-/** Supplier ranking by on-time rate (ties → shorter fulfilment), RANK() semantics. */
+/** Supplier ranking by on-time rate (ties → shorter fulfillment), RANK() semantics. */
 export function supplierRanking(d, idx, minDelivered = MIN_SUPPLIER_DELIVERIES) {
   const rows = groupBy(d, idx, "supplier", "supplier")
     .filter((g) => g.delivered >= minDelivered)
-    .sort((x, y) => y.onTimeRate - x.onTimeRate || x.avgFulfilment - y.avgFulfilment);
+    .sort((x, y) => y.onTimeRate - x.onTimeRate || x.avgFulfillment - y.avgFulfillment);
   const mean = rows.length ? rows.reduce((s, r) => s + r.onTimeRate, 0) / rows.length : 0;
   let rank = 0;
   return rows.map((r, j) => {
@@ -191,7 +191,7 @@ export function insights(d, idx) {
   const out = [];
   const k = computeKpis(d, idx);
   if (k.delivered < 100) {
-    return [{ level: "info", title: "Not enough data", text: `Only ${k.delivered} delivered orders match these filters — widen the filters for statistically meaningful insights.` }];
+    return [{ level: "info", title: "Not enough data", text: `Only ${k.delivered} delivered orders match these filters. Widen the filters for statistically meaningful insights.` }];
   }
 
   // 1. Supplier gap
@@ -202,7 +202,7 @@ export function insights(d, idx) {
     out.push({
       level: gap > 0.05 ? "bad" : "info",
       title: "Supplier underperformance",
-      text: `${worst.name} has the lowest on-time rate at ${pct(worst.onTimeRate)} across ${worst.delivered.toLocaleString()} deliveries — ${pts(gap)} ${gap >= 0 ? "below" : "above"} the overall ${pct(k.onTimeRate)}. ${best.name} leads at ${pct(best.onTimeRate)}.`,
+      text: `${worst.name} has the lowest on-time rate at ${pct(worst.onTimeRate)} across ${worst.delivered.toLocaleString()} deliveries, ${pts(gap)} ${gap >= 0 ? "below" : "above"} the overall ${pct(k.onTimeRate)}. ${best.name} leads at ${pct(best.onTimeRate)}.`,
     });
   }
 
@@ -214,7 +214,7 @@ export function insights(d, idx) {
     out.push({
       level: hi.onTimeRate - lo.onTimeRate > 0.06 ? "warn" : "info",
       title: "Warehouse performance gap",
-      text: `${lo.name} delivers on time ${pct(lo.onTimeRate)} of the time versus ${pct(hi.onTimeRate)} at ${hi.name} (avg fulfilment ${lo.avgFulfilment.toFixed(1)} vs ${hi.avgFulfilment.toFixed(1)} days).`,
+      text: `${lo.name} delivers on time ${pct(lo.onTimeRate)} of the time versus ${pct(hi.onTimeRate)} at ${hi.name} (avg fulfillment ${lo.avgFulfillment.toFixed(1)} vs ${hi.avgFulfillment.toFixed(1)} days).`,
     });
   }
 
@@ -225,7 +225,7 @@ export function insights(d, idx) {
     out.push({
       level: ratio > 2 ? "bad" : "warn",
       title: "Stock-outs drive late deliveries",
-      text: `Orders placed when on-hand stock was below the order quantity were late ${pct(ri.Critical.lateRate)} of the time — ${ratio.toFixed(1)}× the ${pct(ri.Healthy.lateRate)} rate when stock was healthy. ${pct(k.atRiskRate)} of orders arrived with stock below the reorder point.`,
+      text: `Orders placed when on-hand stock was below the order quantity were late ${pct(ri.Critical.lateRate)} of the time, ${ratio.toFixed(1)}× the ${pct(ri.Healthy.lateRate)} rate when stock was healthy. ${pct(k.atRiskRate)} of orders arrived with stock below the reorder point.`,
     });
   }
 

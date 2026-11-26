@@ -72,9 +72,9 @@ $("#rules").addEventListener("change", (e) => {
   else if (prop === "min") c.min = el.value === "" ? undefined : Number(el.value);
   else if (prop === "allowed") c.allowed = el.value.split(",").map((s) => s.trim()).filter(Boolean);
   state.schema.name = state.schema.name.replace(/( \(edited\))?$/, " (edited)");
-  setStatus("Rules changed — re-run the pipeline to apply them.");
+  setStatus("Rules changed. Re-run the pipeline to apply them.");
 });
-$("#ambiguous").addEventListener("change", (e) => { state.schema.ambiguousDates = e.target.value; setStatus("Date rule changed — re-run to apply."); });
+$("#ambiguous").addEventListener("change", (e) => { state.schema.ambiguousDates = e.target.value; setStatus("Date rule changed. Re-run to apply."); });
 $("#schema-mode").addEventListener("change", (e) => applySchemaMode(e.target.value));
 
 function applySchemaMode(mode) {
@@ -88,7 +88,7 @@ function applySchemaMode(mode) {
   }
   $("#schema-mode").value = mode;
   renderRules();
-  setStatus(mode === "infer" ? "Schema inferred from file — review types and required columns, then run." : "Predefined order-import schema restored.");
+  setStatus(mode === "infer" ? "Schema inferred from the file. Review types and required columns, then run." : "Predefined order-import schema restored.");
 }
 
 /* ---------------- Input ---------------- */
@@ -116,7 +116,7 @@ function readFile(file) {
     const headers = recs[0]?.map(V.normalizeHeader) || [];
     const fits = V.SAMPLE_SCHEMA.columns.filter((c) => c.required).every((c) => headers.includes(c.name));
     applySchemaMode(fits ? "sample" : "infer");
-    if (!fits) toast("Columns differ from the order schema — rules inferred from your file");
+    if (!fits) toast("Columns differ from the order schema, so rules were inferred from your file");
     run();
   };
   reader.onerror = () => toast("Could not read that file");
@@ -171,7 +171,7 @@ async function run() {
     steps[1].classList.add("is-error");
     stat("validate", "stopped");
     renderFatal(result.fatal);
-    setStatus("Stopped at validation — see the message below.");
+    setStatus("Stopped at validation. See the message below.");
   } else {
     const S = result.summary;
     await stepTo(1, `${S.issues} issues`);
@@ -252,7 +252,7 @@ function renderPreview() {
     const reasons = row.errors.map((e) => escapeHTML(e.column === "*" ? e.message : `${e.column}: ${e.message}`)).join("<br>")
       || (row.corrections.length ? `<span style="color:var(--text-3)">${row.corrections.length} correction${row.corrections.length > 1 ? "s" : ""} logged</span>` : "");
     return `<tr><td class="mono">${row.line}</td><td><span class="status status--${cls}">${label}</span></td>${cells}<td class="reasons">${reasons}</td></tr>`;
-  }).join("") + (rows.length > PREVIEW_LIMIT ? `<tr><td colspan="${cols.length + 3}">Showing first ${PREVIEW_LIMIT} of ${rows.length.toLocaleString()} rows — download the files for everything.</td></tr>` : "")
+  }).join("") + (rows.length > PREVIEW_LIMIT ? `<tr><td colspan="${cols.length + 3}">Showing first ${PREVIEW_LIMIT} of ${rows.length.toLocaleString()} rows. Download the files for everything.</td></tr>` : "")
     + (!rows.length ? `<tr><td colspan="${cols.length + 3}">No rows in this view.</td></tr>` : "");
 }
 

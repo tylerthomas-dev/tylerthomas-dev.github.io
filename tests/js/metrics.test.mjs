@@ -16,7 +16,7 @@ test("unfiltered KPIs equal the pandas reference", () => {
   assert.equal(k.delivered, REF.delivered_orders);
   assert.ok(Math.abs(k.onTimeRate - REF.on_time_rate) < 1e-6);
   assert.ok(Math.abs(k.lateRate - REF.late_rate) < 1e-6);
-  assert.ok(Math.abs(k.avgFulfilment - REF.avg_fulfillment_days) < 1e-6);
+  assert.ok(Math.abs(k.avgFulfillment - REF.avg_fulfillment_days) < 1e-6);
   assert.deepEqual(k.risk, REF.inventory_risk_counts);
   assert.equal(k.backordered, REF.status_counts.Backordered);
   assert.equal(k.inTransit, REF.status_counts["In Transit"]);

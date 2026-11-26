@@ -204,8 +204,8 @@ export function recommend(inp, res) {
 
   if (significant && diff > 0) {
     if (ci[0] >= mde) return { tone: "good", verdict: "Ship Variant B", text: `B converts better and the whole ${conf} interval (${pp(ci[0])} to ${pp(ci[1])}) clears the ${pp(mde)} minimum worthwhile effect. The improvement is both statistically and practically significant.` };
-    if (diff >= mde) return { tone: "good", verdict: "Lean towards shipping B", text: `B is significantly better and the best estimate (${pp(diff)}) meets the ${pp(mde)} threshold, but the ${conf} interval reaches down to ${pp(ci[0])}. The true lift may be smaller than hoped — ship if the change is cheap to maintain, or extend the test to narrow the interval.` };
-    return { tone: "warn", verdict: "Significant, but small", text: `The lift is statistically real but the estimate (${pp(diff)}) is below the ${pp(mde)} effect you said is worth shipping. Weigh the build and maintenance cost before rolling out — statistical significance alone is not a business case.` };
+    if (diff >= mde) return { tone: "good", verdict: "Lean towards shipping B", text: `B is significantly better and the best estimate (${pp(diff)}) meets the ${pp(mde)} threshold, but the ${conf} interval reaches down to ${pp(ci[0])}. The true lift may be smaller than hoped. Ship if the change is cheap to maintain, or extend the test to narrow the interval.` };
+    return { tone: "warn", verdict: "Significant, but small", text: `The lift is statistically real but the estimate (${pp(diff)}) is below the ${pp(mde)} effect you said is worth shipping. Weigh the build and maintenance cost before rolling out. Statistical significance alone is not a business case.` };
   }
   if (significant && diff < 0) {
     return { tone: "bad", verdict: "Keep Control A", text: `B performs significantly worse (${pp(diff)}, ${conf} CI ${pp(ci[0])} to ${pp(ci[1])}). Do not ship; investigate what in the redesign is causing drop-off.` };
