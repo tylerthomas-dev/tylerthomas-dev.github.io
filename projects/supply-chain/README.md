@@ -11,7 +11,7 @@
 ## 1. Business problem
 
 An industrial distributor ships from eight distribution centres across Canada and the US. Operations
-managers find out about late orders when customers complain, because fulfilment, supplier and inventory
+managers find out about late orders when customers complain, because fulfillment, supplier and inventory
 data live in separate ERP reports. They need one place to answer:
 
 - Are we delivering on time, and is it getting better or worse?
@@ -23,7 +23,7 @@ data live in separate ERP reports. They need one place to answer:
 
 | Capability | Detail |
 |---|---|
-| KPIs | Total orders, order value, on-time delivery rate, late rate, average fulfilment time, % of orders placed with stock below reorder point |
+| KPIs | Total orders, order value, on-time delivery rate, late rate, average fulfillment time, % of orders placed with stock below reorder point |
 | Charts | Monthly volume, monthly on-time trend, warehouse comparison, late rate by inventory-risk tier, late rate by category |
 | Scorecard | Supplier ranking with tiering (Preferred / Monitor / Corrective action) |
 | Filters | Region, warehouse (dependent on region), supplier, category, date range, reset. Filters are kept in the URL so a view can be shared |
@@ -51,7 +51,7 @@ index.html + dashboard.js (UI) ──► metrics.js (pure functions: decode, fil
 
 ## 4. Data model
 
-The generator writes one flat order table. `run_analysis.py` normalises it into a star schema for SQL:
+The generator writes one flat order table. `run_analysis.py` normalizes it into a star schema for SQL:
 
 ```
 orders (fact)                         warehouses (dim)       suppliers (dim)     product_categories (dim)
@@ -90,7 +90,7 @@ Implemented identically in SQL (`analysis.sql`), Python (`generate_data.compute_
 | Total order value | `SUM(order_value)` excluding *Cancelled* |
 | On-time delivery rate | Delivered with `actual ≤ promised` ÷ Delivered |
 | Late shipment rate | Delivered with `actual > promised` ÷ Delivered |
-| Avg fulfilment time | mean(`actual − order_date`) in days, Delivered only |
+| Avg fulfillment time | mean(`actual − order_date`) in days, Delivered only |
 | Inventory risk | **Critical**: `inventory_level < quantity`. **Low**: `inventory_level < reorder_point`. Otherwise **Healthy** |
 | Supplier ranking | On-time rate descending, `RANK()` semantics. Minimum 30 deliveries in the filter |
 | Supplier tier | Preferred ≥ 88% · Monitor ≥ 82% · Corrective action below |
@@ -121,11 +121,11 @@ From `run_analysis.py` and the dashboard with no filters:
 
 | Finding | Evidence |
 |---|---|
-| Overall on-time delivery is **83.9%**, average fulfilment **8.5 days** | 9,733 delivered of 10,000 orders, $16.19M booked value |
+| Overall on-time delivery is **83.9%**, average fulfillment **8.5 days** | 9,733 delivered of 10,000 orders, $16.19M booked value |
 | **Meridian Electronics** is the clear underperformer | 74.0% on time, 9.6 pts below the supplier average; late orders arrive 7.0 days late on average |
 | **Dallas DC** is the weakest warehouse | 76.0% on time vs 87.0% at Montreal DC, the best |
 | **Stock-outs drive lateness** | Orders placed with stock below the order quantity were late **47.6%** of the time, 3.7× the 12.8% rate with healthy stock. 22.9% of orders were placed below the reorder point |
-| **Peak season strains fulfilment** | Sep–Nov on-time rate 80.8% vs 85.1% in other months |
+| **Peak season strains fulfillment** | Sep–Nov on-time rate 80.8% vs 85.1% in other months |
 | **Demand is growing** | Oct 2026 was the peak month (550 orders); the last three months are up 16.6% year over year |
 | **Recent supplier drift** | Rolling 3-month on-time rate for Cobalt Hydraulics and Meridian Electronics has fallen to 75.0% |
 

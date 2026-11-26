@@ -12,7 +12,7 @@
 
 Order data entered by hand, or exported from one system and imported into another, picks up the same
 problems: duplicates, malformed emails, negative quantities, `03/07/2025`-style dates, stray whitespace and
-inconsistent capitalisation. Loaded as-is, those records break downstream reports. Worse, a failing load
+inconsistent capitalization. Loaded as-is, those records break downstream reports. Worse, a failing load
 quietly drops some of them, and the numbers stop matching.
 
 The engine sits in front of the import. It **corrects what is safe to correct, rejects what isn't, and
@@ -22,7 +22,7 @@ explains every decision**, so a person reviews a short exception list instead of
 
 - Drag-and-drop upload, file picker, or an **editable built-in sample** (28 rows with deliberate issues)
 - Animated pipeline: **Upload → Validate → Clean → Transform → Export**, with counts at each stage
-- Configurable rules per column: type, required, part of record key, standardisation, min value, allowed values
+- Configurable rules per column: type, required, part of record key, standardization, min value, allowed values
 - Schema modes: the predefined *customer orders import* schema, or **rules inferred from the uploaded file**
 - Configurable handling of ambiguous dates (reject / MM-DD / DD-MM)
 - Counts: processed, accepted, rejected, corrected, duplicates, issues
@@ -66,7 +66,7 @@ etl_engine.py ── same rules in Python; pandas for frames, duplicate detectio
 ### Safe corrections (always logged with before → after)
 
 - Trim and collapse whitespace
-- Capitalisation: names → Title Case, emails → lower-case, IDs → UPPER-case
+- Capitalization: names → Title Case, emails → lower-case, IDs → UPPER-case
 - Case variants and known aliases → canonical values (`canada → Canada`, `USA → United States`)
 - Currency symbols and thousands separators (`$1,050.00 → 1050.00`, `"1,200" → 1200`)
 - Unambiguous dates → ISO 8601 (`2025/03/06`, `Mar 14, 2025`, `25/03/2025` → `2025-03-25`)
@@ -78,7 +78,7 @@ Corrections are only kept for cells that then pass validation. A rejected row is
 
 | Case | Policy | Why |
 |---|---|---|
-| **Exact duplicate**: identical after cleaning (so `"  jane doe"` = `"Jane Doe"`) | First occurrence kept; later copies quarantined as `duplicate`, pointing at the original line | Nothing is lost; the extra copy is a load artefact |
+| **Exact duplicate**: identical after cleaning (so `"  jane doe"` = `"Jane Doe"`) | First occurrence kept; later copies quarantined as `duplicate`, pointing at the original line | Nothing is lost; the extra copy is a load artifact |
 | **Key conflict**: same `order_id`, different values (e.g. quantity 2 vs 20) | **All** conflicting rows rejected for manual review | The engine can't know which version is correct, so loading either would be a guess |
 | Fully blank rows | Treated as missing values, not duplicates of each other | Avoids hiding blank-row problems |
 
@@ -116,10 +116,10 @@ python projects/data-quality/etl_engine.py --sample --out-dir output/
 
 ## 9. Limitations
 
-- Rule-based. No fuzzy matching ("Jon Smith" vs "John Smith"), no address normalisation.
+- Rule-based. No fuzzy matching ("Jon Smith" vs "John Smith"), no address normalization.
 - Single file. No referential checks against master data (e.g. "does this customer exist?").
 - Inference is heuristic and marks nothing as required. Review it before trusting the results.
-- Browser memory bounds file size in the demo. The Python engine streams nothing either; very large files would need chunked processing.
+- Both engines load the whole file into memory. Browser memory bounds file size in the demo; very large files would need chunked processing in Python.
 
 ## 10. Extending it for an enterprise
 

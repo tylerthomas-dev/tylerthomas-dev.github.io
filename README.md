@@ -20,7 +20,7 @@ All three are independent demonstrations on **synthetic data**. No employer data
 
 | | Project | Business question | Highlights |
 |---|---|---|---|
-| 01 | **[Supply Chain Intelligence Dashboard](projects/supply-chain/)** · [live](https://tylerthomas-dev.github.io/projects/supply-chain/) | Where is fulfilment breaking down, and why? | 10,000 reproducible orders · SQL star schema with CTEs and window functions · KPIs recomputed from raw rows on every filter · data-driven insights · CSV export |
+| 01 | **[Supply Chain Intelligence Dashboard](projects/supply-chain/)** · [live](https://tylerthomas-dev.github.io/projects/supply-chain/) | Where is fulfillment breaking down, and why? | 10,000 reproducible orders · SQL star schema with CTEs and window functions · KPIs recomputed from raw rows on every filter · data-driven insights · CSV export |
 | 02 | **[Automated Data Quality & ETL Engine](projects/data-quality/)** · [live](https://tylerthomas-dev.github.io/projects/data-quality/) | How do we stop bad records reaching reporting? | Local-only CSV processing · logged corrections, quarantined rejects · configurable rules · pandas twin with **JS ↔ Python parity tests** |
 | 03 | **[A/B Testing & Product Analytics Lab](projects/ab-testing/)** · [live](https://tylerthomas-dev.github.io/projects/ab-testing/) | Is the new checkout better, and better *enough* to ship? | z-test, CI, power and sample size in JS and Python · statistical vs practical significance · SQL over raw event logs with contamination and attribution handling |
 
@@ -44,7 +44,8 @@ limitations and how it would extend to an enterprise setting.
 | GitHub Pages | Static hosting from `main` |
 
 Self-hosted Inter and JetBrains Mono (OFL). Brand icons come from [Simple Icons](https://simpleicons.org) (CC0);
-UI icons are my own. No analytics, trackers, cookies or third-party requests at runtime.
+UI icons are my own. No analytics, trackers, cookies or third-party requests at runtime. Every page ships a
+Content-Security-Policy that allows only same-origin resources, with inline scripts permitted by SHA-256 hash.
 
 ## Repository structure
 
@@ -65,9 +66,9 @@ UI icons are my own. No analytics, trackers, cookies or third-party requests at 
 ├── tests/
 │   ├── js/                    # node:test suites (stats, validator, metrics)
 │   └── python/                # pytest suites (incl. JS ↔ Python parity)
-├── scripts/                   # check_links.py, render_assets.cjs, og-image.html
+├── scripts/                   # check_links.py, update_csp.py, render_assets.cjs, og-image.html
 ├── .github/workflows/ci.yml
-├── requirements.txt  package.json  .nojekyll
+├── requirements.txt  package.json  robots.txt  sitemap.xml  .nojekyll
 ```
 
 ## Run locally
@@ -96,7 +97,7 @@ python projects/ab-testing/analysis.py            # simulated logs → SQL → s
 ```bash
 npm test                          # 33 JavaScript tests (Node ≥ 22, no npm install needed)
 python -m pytest -q tests/python  # 50 Python tests, incl. running both data-quality engines on the same files
-python scripts/check_links.py     # broken links/anchors/icons + no phone numbers or personal emails
+python scripts/check_links.py     # links/anchors/icons, CSP hashes, and no phone numbers or personal emails
 ```
 
 What the tests guarantee:
@@ -129,6 +130,7 @@ All names (suppliers, warehouses, customers) are fictional.
 | Task | How |
 |---|---|
 | Edit content | `index.html` (home) and `resume.html`. Plain HTML, no build |
+| Edit an inline `<script>` | Run `python scripts/update_csp.py` to refresh the page's Content-Security-Policy hashes (CI fails if they drift) |
 | Add email / LinkedIn | See the commented template in the `#contact` section of `index.html`, and add a link to `resume.html` |
 | Regenerate the PDF, social image, icons and screenshots | `python3 -m http.server 8000 &` then `node scripts/render_assets.cjs` (needs Playwright) |
 | Change the dataset | Edit `generate_data.py`, run it, commit `data/` (CI checks it's reproducible) |
