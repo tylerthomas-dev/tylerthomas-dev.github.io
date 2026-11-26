@@ -1,0 +1,136 @@
+"""
+Load the synthetic orders CSV into a SQLite star schema and run analysis.sql.
+
+Usage:
+    python projects/supply-chain/run_analysis.py                 # print every query result
+    python projects/supply-chain/run_analysis.py --db out.db     # also persist the database
+    python projects/supply-chain/run_analysis.py --markdown RESULTS.md
+
+Only the Python standard library + pandas are required; SQLite ships with Python.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sqlite3
+from pathlib import Path
+
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
+CSV_PATH = REPO_ROOT / "data" / "supply_chain_orders.csv"
+SQL_PATH = HERE / "analysis.sql"
+
+SCHEMA = """
+CREATE TABLE warehouses (
+    warehouse_id   INTEGER PRIMARY KEY,
+    warehouse_name TEXT NOT NULL UNIQUE,
+    region         TEXT NOT NULL
+);
+CREATE TABLE suppliers (
+    supplier_id   INTEGER PRIMARY KEY,
+    supplier_name TEXT NOT NULL UNIQUE
+);
+CREATE TABLE product_categories (
+    category_id   INTEGER PRIMARY KEY,
+    category_name TEXT NOT NULL UNIQUE,
+    reorder_point INTEGER NOT NULL
+);
+CREATE TABLE orders (
+    order_id               TEXT PRIMARY KEY,
+    order_date             TEXT NOT NULL,          -- ISO-8601 dates sort and compare correctly as text
+    warehouse_id           INTEGER NOT NULL REFERENCES warehouses(warehouse_id),
+    supplier_id            INTEGER NOT NULL REFERENCES suppliers(supplier_id),
+    category_id            INTEGER NOT NULL REFERENCES product_categories(category_id),
+    quantity               INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price             REAL    NOT NULL CHECK (unit_price >= 0),
+    order_value            REAL    NOT NULL,
+    promised_delivery_date TEXT    NOT NULL,
+    actual_delivery_date   TEXT,
+    fulfillment_status     TEXT    NOT NULL CHECK (fulfillment_status IN ('Delivered','In Transit','Backordered','Cancelled')),
+    inventory_level        INTEGER NOT NULL
+);
+CREATE INDEX ix_orders_date      ON orders(order_date);
+CREATE INDEX ix_orders_supplier  ON orders(supplier_id);
+CREATE INDEX ix_orders_warehouse ON orders(warehouse_id);
+"""
+
+
+def build_database(csv_path: Path = CSV_PATH, db_path: str | Path = ":memory:") -> sqlite3.Connection:
+    df = pd.read_csv(csv_path)
+    con = sqlite3.connect(str(db_path))
+    con.executescript(SCHEMA)
+
+    wh = df[["warehouse", "region"]].drop_duplicates().sort_values("warehouse").reset_index(drop=True)
+    wh["warehouse_id"] = wh.index + 1
+    sup = pd.DataFrame({"supplier_name": sorted(df["supplier"].unique())})
+    sup["supplier_id"] = sup.index + 1
+    cat = df[["product_category", "reorder_point"]].drop_duplicates().sort_values("product_category").reset_index(drop=True)
+    cat["category_id"] = cat.index + 1
+
+    con.executemany("INSERT INTO warehouses VALUES (?,?,?)",
+                    wh[["warehouse_id", "warehouse", "region"]].itertuples(index=False))
+    con.executemany("INSERT INTO suppliers VALUES (?,?)",
+                    sup[["supplier_id", "supplier_name"]].itertuples(index=False))
+    con.executemany("INSERT INTO product_categories VALUES (?,?,?)",
+                    cat[["category_id", "product_category", "reorder_point"]].itertuples(index=False))
+
+    f = (df.merge(wh[["warehouse", "warehouse_id"]], on="warehouse")
+           .merge(sup, left_on="supplier", right_on="supplier_name")
+           .merge(cat[["product_category", "category_id"]], on="product_category"))
+    f = f.sort_values("order_id")
+    cols = ["order_id", "order_date", "warehouse_id", "supplier_id", "category_id", "quantity", "unit_price",
+            "order_value", "promised_delivery_date", "actual_delivery_date", "fulfillment_status", "inventory_level"]
+    rows = [tuple(None if pd.isna(v) else v for v in r) for r in f[cols].itertuples(index=False)]
+    con.executemany(f"INSERT INTO orders VALUES ({','.join('?' * len(cols))})", rows)
+    con.commit()
+    return con
+
+
+def load_queries(sql_path: Path = SQL_PATH) -> dict[str, str]:
+    """Split analysis.sql on '-- name: <id>' markers."""
+    text = sql_path.read_text()
+    parts = re.split(r"^-- name:\s*(\w+)\s*$", text, flags=re.M)
+    return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
+
+
+def run_all(con: sqlite3.Connection) -> dict[str, pd.DataFrame]:
+    return {name: pd.read_sql_query(sql, con) for name, sql in load_queries().items()}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--db", help="optional path to persist the SQLite database")
+    ap.add_argument("--markdown", type=Path, help="write all results as Markdown tables")
+    args = ap.parse_args()
+
+    con = build_database(db_path=args.db or ":memory:")
+    print(f"SQLite {sqlite3.sqlite_version} · {con.execute('SELECT COUNT(*) FROM orders').fetchone()[0]:,} orders loaded\n")
+    results = run_all(con)
+    md = ["# SQL analysis results", "",
+          "Generated by `python projects/supply-chain/run_analysis.py --markdown projects/supply-chain/RESULTS.md` "
+          "against the seed-42 synthetic dataset. Do not edit by hand.", ""]
+    with pd.option_context("display.width", 160, "display.max_columns", 20):
+        for name, df in results.items():
+            print(f"── {name} " + "─" * max(0, 60 - len(name)))
+            print(df.to_string(index=False), "\n")
+            md += [f"## {name}", "", to_markdown(df), ""]
+    if args.markdown:
+        args.markdown.write_text("\n".join(md))
+        print(f"Wrote {args.markdown}")
+
+
+def to_markdown(df: pd.DataFrame) -> str:
+    """Minimal Markdown table writer (avoids an extra dependency)."""
+    def cell(v):
+        return "" if pd.isna(v) else (f"{v:,.4f}".rstrip("0").rstrip(".") if isinstance(v, float) else str(v))
+    head = "| " + " | ".join(df.columns) + " |"
+    sep = "|" + "|".join("---:" if pd.api.types.is_numeric_dtype(df[c]) else "---" for c in df.columns) + "|"
+    body = ["| " + " | ".join(cell(v) for v in row) + " |" for row in df.itertuples(index=False)]
+    return "\n".join([head, sep, *body])
+
+
+if __name__ == "__main__":
+    main()

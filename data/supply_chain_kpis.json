@@ -1,0 +1,62 @@
+{
+  "total_orders": 10000,
+  "total_order_value": 16194213.56,
+  "delivered_orders": 9733,
+  "on_time_rate": 0.838796,
+  "late_rate": 0.161204,
+  "avg_fulfillment_days": 8.511456,
+  "status_counts": {
+    "Delivered": 9733,
+    "In Transit": 48,
+    "Backordered": 4,
+    "Cancelled": 215
+  },
+  "inventory_risk_counts": {
+    "Critical": 290,
+    "Low": 1997,
+    "Healthy": 7713
+  },
+  "supplier_ranking": [
+    {
+      "supplier": "Keystone Fasteners",
+      "delivered": 1615,
+      "on_time_rate": 0.891641
+    },
+    {
+      "supplier": "Apex Components",
+      "delivered": 2029,
+      "on_time_rate": 0.869887
+    },
+    {
+      "supplier": "Vertex Plastics",
+      "delivered": 1169,
+      "on_time_rate": 0.857143
+    },
+    {
+      "supplier": "Summit Packaging",
+      "delivered": 664,
+      "on_time_rate": 0.855422
+    },
+    {
+      "supplier": "Borealis Polymers",
+      "delivered": 486,
+      "on_time_rate": 0.849794
+    },
+    {
+      "supplier": "Ridgeline Industrial",
+      "delivered": 1538,
+      "on_time_rate": 0.813394
+    },
+    {
+      "supplier": "Cobalt Hydraulics",
+      "delivered": 1035,
+      "on_time_rate": 0.810628
+    },
+    {
+      "supplier": "Meridian Electronics",
+      "delivered": 1197,
+      "on_time_rate": 0.740184
+    }
+  ],
+  "csv_sha256": "9a2b7a92405d8d8499d87a23771d8d21ee3ea45b2dca84dfeff8e67ef232a61b"
+}
