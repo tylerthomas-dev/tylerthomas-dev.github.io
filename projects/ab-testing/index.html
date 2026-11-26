@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A/B Testing &amp; Product Analytics Lab — Tyler Thomas</title>
+  <meta name="description" content="Interactive two-proportion z-test for a checkout experiment: conversion rates, uplift, p-value, confidence interval, power and sample size — with a recommendation that separates statistical from practical significance.">
+  <meta name="theme-color" content="#080b11">
+  <link rel="canonical" href="https://tylerthomas-dev.github.io/projects/ab-testing/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="A/B Testing &amp; Product Analytics Lab — Tyler Thomas">
+  <meta property="og:description" content="Is the new checkout actually better — and better enough to ship? Statistics in JavaScript and Python, SQL over raw event logs.">
+  <meta property="og:url" content="https://tylerthomas-dev.github.io/projects/ab-testing/">
+  <meta property="og:image" content="https://tylerthomas-dev.github.io/assets/images/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+  <link rel="preload" href="../../assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/css/styles.css">
+  <link rel="stylesheet" href="../../assets/css/project.css">
+  <link rel="stylesheet" href="ab-testing.css">
+  <script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem('theme')}catch(e){}d.dataset.theme=t==='light'?'light':'dark';d.classList.add('js');setTimeout(function(){if(!window.__ttReady)d.classList.remove('js')},3000)})();</script>
+  <script type="module" src="experiment.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <div class="ambient" aria-hidden="true"><div class="ambient__grid"></div><div class="ambient__glow ambient__glow--1"></div></div>
+
+  <header class="nav">
+    <nav class="container nav__inner" aria-label="Primary">
+      <a class="logo" href="../../"><span aria-hidden="true">TT<span class="logo__dot">.</span></span><span class="sr-only">Tyler Thomas — home</span></a>
+      <ul class="p-nav__links">
+        <li><a class="nav__link" href="../../#projects"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-arrow-left"/></svg><span class="hide-sm">All projects</span><span class="sr-only"> (back to portfolio)</span></a></li>
+        <li><a class="nav__link hide-sm" href="https://github.com/tylerthomas-dev/tylerthomas-dev.github.io/tree/main/projects/ab-testing">Source</a></li>
+        <li><button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch to light theme"><svg class="icon-moon" aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-moon"/></svg><svg class="icon-sun" aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-sun"/></svg></button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="container p-header">
+      <a class="p-crumb" href="../../#projects"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-arrow-left"/></svg>Portfolio / Projects</a>
+      <div class="project__meta">
+        <span class="project__num">03</span>
+        <span class="badge badge--sim">Fictional experiment</span>
+        <span class="badge">Independent portfolio demo</span>
+        <span class="badge badge--accent">Statistics · Python · SQL · JavaScript</span>
+      </div>
+      <h1>A/B Testing &amp; Product Analytics Lab</h1>
+      <p class="p-header__lede">A product team redesigned its checkout. Did conversion actually improve, and by enough to justify shipping it? Adjust the experiment below. Every number recalculates as you type, and the recommendation treats "statistically significant" and "worth shipping" as separate questions.</p>
+      <div class="p-header__actions">
+        <a class="btn btn--sm" href="https://github.com/tylerthomas-dev/tylerthomas-dev.github.io/tree/main/projects/ab-testing"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-github"/></svg>Source code</a>
+        <a class="btn btn--sm btn--ghost" href="https://github.com/tylerthomas-dev/tylerthomas-dev.github.io/blob/main/projects/ab-testing/README.md"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-file-text"/></svg>Methodology</a>
+        <a class="btn btn--sm btn--ghost" href="https://github.com/tylerthomas-dev/tylerthomas-dev.github.io/blob/main/projects/ab-testing/analysis.py"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-python"/></svg>Python implementation</a>
+      </div>
+    </section>
+
+    <section class="container p-section" aria-label="Experiment brief">
+      <div class="ab-brief">
+        <div><span>Hypothesis</span><p>The redesigned one-page checkout (B) increases purchase conversion versus the current multi-step checkout (A).</p></div>
+        <div><span>Primary metric</span><p>Visitor → purchase conversion within 7 days of first exposure, one count per user.</p></div>
+        <div><span>Design</span><p>50/50 random split, fixed sample size decided up front, two-sided test, no early stopping.</p></div>
+      </div>
+    </section>
+
+    <section class="container p-section">
+      <div class="ab-layout">
+        <form class="panel ab-inputs" id="inputs" novalidate onsubmit="return false" aria-labelledby="in-title">
+          <div class="panel__head">
+            <div><h2 class="panel__title" id="in-title">Experiment data</h2><p class="panel__sub">Enter results or pick a scenario.</p></div>
+            <button class="btn btn--sm btn--ghost" type="button" id="reset"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-refresh"/></svg>Reset</button>
+          </div>
+          <div class="seg ab-presets" role="group" aria-label="Scenarios" id="presets">
+            <button type="button" aria-pressed="true" data-preset="default">Default</button>
+            <button type="button" aria-pressed="false" data-preset="winner">Clear winner</button>
+            <button type="button" aria-pressed="false" data-preset="small">Small sample</button>
+            <button type="button" aria-pressed="false" data-preset="tiny">Tiny lift</button>
+            <button type="button" aria-pressed="false" data-preset="worse">B worse</button>
+          </div>
+
+          <fieldset class="ab-group">
+            <legend><i class="ab-key ab-key--a" aria-hidden="true"></i>Control A · original checkout</legend>
+            <label class="field"><span>Visitors</span><input class="input" type="number" inputmode="numeric" min="1" step="1" id="nA" name="nA" aria-describedby="nA-err"><small class="ab-err" id="nA-err"></small></label>
+            <label class="field"><span>Conversions</span><input class="input" type="number" inputmode="numeric" min="0" step="1" id="xA" name="xA" aria-describedby="xA-err"><small class="ab-err" id="xA-err"></small></label>
+          </fieldset>
+          <fieldset class="ab-group">
+            <legend><i class="ab-key ab-key--b" aria-hidden="true"></i>Variant B · redesigned checkout</legend>
+            <label class="field"><span>Visitors</span><input class="input" type="number" inputmode="numeric" min="1" step="1" id="nB" name="nB" aria-describedby="nB-err"><small class="ab-err" id="nB-err"></small></label>
+            <label class="field"><span>Conversions</span><input class="input" type="number" inputmode="numeric" min="0" step="1" id="xB" name="xB" aria-describedby="xB-err"><small class="ab-err" id="xB-err"></small></label>
+          </fieldset>
+          <fieldset class="ab-group ab-group--settings">
+            <legend>Decision settings</legend>
+            <label class="field"><span>Significance level α</span>
+              <select class="select" id="alpha" name="alpha"><option value="0.01">0.01 (99% confidence)</option><option value="0.05" selected>0.05 (95% confidence)</option><option value="0.1">0.10 (90% confidence)</option></select>
+            </label>
+            <label class="field"><span>Min. worthwhile effect (pp)</span><input class="input" type="number" inputmode="decimal" min="0.01" step="0.1" id="mde" name="mde" aria-describedby="mde-err mde-help"><small class="ab-err" id="mde-err"></small></label>
+            <label class="field"><span>Target power</span>
+              <select class="select" id="power" name="power"><option value="0.8" selected>80%</option><option value="0.9">90%</option></select>
+            </label>
+            <small class="panel__sub" id="mde-help">The smallest absolute lift in percentage points that would justify shipping B. It drives the sample-size estimate and the practical-significance check.</small>
+          </fieldset>
+        </form>
+
+        <div class="ab-results" aria-live="polite">
+          <div class="ab-verdict" id="verdict" data-tone="info">
+            <span class="ab-verdict__icon"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-flask"/></svg></span>
+            <div><span class="ab-verdict__label">Recommendation</span><h2 id="verdict-title">—</h2><p id="verdict-text"></p></div>
+          </div>
+          <ul class="ab-warnings" id="warnings"></ul>
+          <div class="ab-stats" id="stats">
+            <div class="kpi"><div class="kpi__label"><i class="ab-key ab-key--a" aria-hidden="true"></i>Conversion A</div><div class="kpi__value" data-s="pA">—</div><div class="kpi__def" data-s="ciA"></div></div>
+            <div class="kpi"><div class="kpi__label"><i class="ab-key ab-key--b" aria-hidden="true"></i>Conversion B</div><div class="kpi__value" data-s="pB">—</div><div class="kpi__def" data-s="ciB"></div></div>
+            <div class="kpi"><div class="kpi__label">Absolute difference</div><div class="kpi__value" data-s="diff">—</div><div class="kpi__def">B − A, percentage points</div></div>
+            <div class="kpi"><div class="kpi__label">Relative uplift</div><div class="kpi__value" data-s="rel">—</div><div class="kpi__def">(B − A) ÷ A</div></div>
+            <div class="kpi"><div class="kpi__label">z-statistic</div><div class="kpi__value" data-s="z">—</div><div class="kpi__def">Pooled standard error</div></div>
+            <div class="kpi"><div class="kpi__label">p-value</div><div class="kpi__value" data-s="p">—</div><div class="kpi__def">Two-sided</div></div>
+            <div class="kpi ab-wide"><div class="kpi__label" data-s="ciLabel">95% CI for difference</div><div class="kpi__value" data-s="ci">—</div><div class="kpi__def">Unpooled (Wald) standard error</div></div>
+            <div class="kpi ab-wide"><div class="kpi__label">Statistically significant?</div><div class="kpi__value" data-s="sig">—</div><div class="kpi__def" data-s="sigDef"></div></div>
+            <div class="kpi"><div class="kpi__label">Needed per group</div><div class="kpi__value" data-s="need">—</div><div class="kpi__def" data-s="needDef"></div></div>
+            <div class="kpi"><div class="kpi__label">Achieved power</div><div class="kpi__value" data-s="power">—</div><div class="kpi__def" data-s="powerDef"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container p-section" aria-label="Charts">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel__head"><div><h3 class="panel__title">Conversion rate by group</h3><p class="panel__sub">Bars show the observed rate; whiskers show each group's confidence interval</p></div></div>
+          <div class="chart-box" style="height:260px"><canvas id="c-conv" role="img" aria-label="Bar chart comparing conversion rates with confidence intervals"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel__head"><div><h3 class="panel__title">Confidence interval for the difference</h3><p class="panel__sub">Where the true lift plausibly lies, against zero and the minimum worthwhile effect</p></div></div>
+          <div class="ab-ci" id="ci-viz" role="img" aria-label="Confidence interval visualization"></div>
+          <p class="panel__sub" id="ci-read" style="margin-top:8px"></p>
+        </div>
+        <div class="panel">
+          <div class="panel__head">
+            <div><h3 class="panel__title">Sampling distributions</h3><p class="panel__sub">Uncertainty around each observed rate. More overlap means weaker evidence.</p></div>
+            <ul class="legend"><li><i style="background:var(--series-1)"></i>Control A</li><li><i style="background:var(--series-2)"></i>Variant B</li></ul>
+          </div>
+          <div class="chart-box" style="height:240px"><canvas id="c-dist" role="img" aria-label="Normal sampling distributions of the two conversion rates"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="panel__head">
+            <div><h3 class="panel__title">Power vs. sample size</h3><p class="panel__sub">Chance of detecting the minimum worthwhile effect at each group size</p></div>
+            <ul class="legend"><li><i class="line" style="background:var(--series-1)"></i>Power</li><li><i style="background:var(--series-2);border-radius:50%"></i>This test</li><li><i class="line" style="background:var(--chart-axis)"></i>Target</li></ul>
+          </div>
+          <div class="chart-box" style="height:240px"><canvas id="c-power" role="img" aria-label="Power curve by sample size per group"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container p-section" aria-labelledby="learn-title">
+      <h2 class="p-h2" id="learn-title">Reading the result</h2>
+      <p class="p-sub">What each number means, and the questions a product manager should ask before shipping.</p>
+      <div class="grid-3 ab-explain">
+        <div class="panel"><h3 class="panel__title">Statistical significance</h3><p>The p-value is the probability of seeing a difference at least this large <em>if the two checkouts truly converted equally</em>. Below α, we reject "no difference". It is <strong>not</strong> the probability that B is better, and it says nothing about size.</p></div>
+        <div class="panel"><h3 class="panel__title">Practical significance</h3><p>With enough traffic, a 0.1 pp lift becomes "significant". Whether that's worth shipping depends on revenue impact, engineering cost and risk. The minimum worthwhile effect makes that judgement explicit <em>before</em> looking at the data.</p></div>
+        <div class="panel"><h3 class="panel__title">Not significant ≠ no effect</h3><p>A non-significant result means the data can't rule out zero. It does not prove the variants are equivalent. Look at the interval: if it still includes lifts you'd care about, the honest answer is "we don't know yet".</p></div>
+      </div>
+    </section>
+
+    <section class="container p-section" aria-labelledby="sql-title">
+      <h2 class="p-h2" id="sql-title">From raw events to test inputs (SQL)</h2>
+      <p class="p-sub">How visitors and conversions are aggregated from assignment and event logs. Handles first-exposure assignment, users exposed to both variants, the 7-day attribution window and double-fired events. <code>analysis.py</code> runs these against simulated logs in SQLite.</p>
+      <div class="tabs" role="tablist" id="sql-tabs" aria-label="SQL queries"></div>
+      <div class="code-wrap">
+        <button class="btn btn--sm copy-btn" type="button" id="sql-copy"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-copy"/></svg>Copy</button>
+        <pre class="code" id="sql-code" role="tabpanel" tabindex="0"><code>Loading analysis.sql…</code></pre>
+      </div>
+    </section>
+
+    <section class="container p-section" aria-labelledby="method-title">
+      <h2 class="p-h2" id="method-title">Methodology, assumptions &amp; limitations</h2>
+      <dl class="defs">
+        <div><dt>Test</dt><dd>Two-proportion z-test, H₀: p<sub>A</sub> = p<sub>B</sub>, two-sided. <code>z = (p̂B − p̂A) / √(p̂(1−p̂)(1/nA + 1/nB))</code> with pooled p̂.</dd></div>
+        <div><dt>Confidence interval</dt><dd>Wald interval for p<sub>B</sub> − p<sub>A</sub> using the unpooled standard error, at confidence 1 − α. Per-group whiskers use the same method.</dd></div>
+        <div><dt>Sample size &amp; power</dt><dd>Per-group n for an absolute lift δ at the chosen α and power: <code>[z₁₋α/₂√(2p̄q̄) + z₁₋β√(p₁q₁+p₂q₂)]² / δ²</code>, using the observed control rate as the baseline.</dd></div>
+        <div><dt>Assumptions</dt><dd>Users are independent and randomly assigned; one primary metric; sample size fixed in advance; each user counted once. The normal approximation needs ≥ 10 conversions and non-conversions per group (warned otherwise).</dd></div>
+        <div><dt>Quality checks</dt><dd>Sample-ratio-mismatch test against the planned 50/50 split (χ², flagged at p &lt; 0.01), since a broken split invalidates the comparison.</dd></div>
+        <div><dt>Limitations</dt><dd>No correction for repeatedly checking results ("peeking") or for testing many metrics; no sequential or Bayesian methods; no variance reduction (e.g. CUPED). Numerical accuracy is cross-checked against Python's <code>statistics.NormalDist</code> in automated tests.</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <span>© <span data-year>2026</span> Tyler Thomas · Fictional experiment, independent demo</span>
+      <span class="footer__links"><a href="../../">Portfolio</a><a href="../supply-chain/">Supply Chain Dashboard</a><a href="../data-quality/">Data Quality Engine</a></span>
+    </div>
+  </footer>
+</body>
+</html>
