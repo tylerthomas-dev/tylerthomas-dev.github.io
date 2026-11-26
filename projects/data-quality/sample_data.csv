@@ -1,0 +1,29 @@
+order_id,customer_name,email,country,order_date,quantity,unit_price,status
+ORD-10001,  jane   doe ,Jane.Doe@Example.com,canada,2025-03-04,2,19.99,shipped
+ORD-10002,Marcus Lee,marcus.lee@example,USA,2025-03-05,1,249.00,Delivered
+ORD-10003,Priya Patel,priya.patel@example.com,United States,2025/03/06,3,"$1,050.00",Pending
+ORD-10004,Chen Wei,chen.wei@example.com,Canada,03/07/2025,-2,15.50,Pending
+ORD-10005,,sam.rivera@example.com,Canada,2025-03-08,1,9.99,Pending
+ORD-10006,Olivia Brown,olivia.brown@example.com,Mexico,2025-02-30,4,12.00,Shipped
+ORD-10007,Noah Wilson,noah.wilson@example.com,Canada,2025-03-09,two,8.75,Pending
+ORD-10001,Jane Doe,jane.doe@example.com,Canada,2025-03-04,2,19.99,Shipped
+ORD-10008,Ava Martin, ava.martin@example.com ,CA,25/03/2025,1,30.00,Delivered
+ORD-10009,Liam O'Connor,liam.oconnor@example.com,Canada,2025-03-10,5,7.25,Shipped
+ORD-10010,Emma Davis,emma.davis@example.com,United States,2025-03-11,2,45.00,Pending
+ORD-10010,Emma Davis,emma.davis@example.com,United States,2025-03-11,20,45.00,Pending
+ORD-10011,Lucas Garcia,lucas.garcia@example.com,Mexico,2025-03-11,1,99.99,Lost
+ORD-10012,Mia Thompson,mia.thompson@example.com,Germany,2025-03-12,3,14.00,Pending
+ORD-10013,Ethan Clark,ethan.clark@example.com,United States,2025-03-12,"1,200",0.45,Shipped
+ORD-10014,Sophia Lewis,sophia.lewis@example..com,Canada,2025-03-13,1,22.50,Pending
+ord-10015,Benjamin Hall,benjamin.hall@example.com,us,"Mar 14, 2025",2,18.00,delivered
+10016,Isabella Young,isabella.young@example.com,Canada,2025-03-14,1,5.00,Pending
+ORD-10017,James King,james.king@example.com,Canada,2025-03-15,1,abc,Pending
+,,,,,,,
+ORD-10018,Charlotte Wright,charlotte.wright@example.com,Mexico,2025-03-16,6,11.10,Shipped
+ORD-10019,Henry Scott,henry.scott@example.com,Canada,2025-03-16,2,64.00,
+ORD-10020,Amelia Green,amelia.green@example.com,United States,2025-03-17,1,120.00,Delivered
+ORD-10021,Daniel Adams,daniel.adams@example.com,Canada,2025-03-17,3,9.50,Shipped
+ORD-10022,Harper Baker,harper.baker@example.com,Canada,2025-03-18,1,75.00,Pending
+ORD-10023,Matthew Nelson,matthew.nelson@example.com,United States,2025-03-18,4,16.25,Delivered
+ORD-10024,Evelyn Carter,evelyn.carter@example.com,Mexico,2025-03-19,2,33.00,Cancelled
+ORD-10025,Jack Mitchell,jack.mitchell@example.com,Canada,2025-03-19,1,250.00,Shipped
