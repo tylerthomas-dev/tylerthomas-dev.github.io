@@ -1,2 +1,2 @@
 # tylerthomas-dev.github.io
-Business Systems Analyst portfolio | ERP, Data Analytics &amp; Process Automation
+Business Systems Analyst Portfolio | ERP, Data Analytics &amp; Process Automation
