@@ -1,2 +1,141 @@
-# tylerthomas-dev.github.io
-Business Systems Analyst Portfolio | ERP, Data Analytics &amp; Process Automation
+# Tyler Thomas · Business Systems Analyst
+
+**Portfolio:** https://tylerthomas-dev.github.io  ·  **Résumé:** [HTML](https://tylerthomas-dev.github.io/resume.html) / [PDF](assets/resume/Tyler-Thomas-Resume.pdf)
+
+I'm a systems analyst in the Greater Toronto Area with 4+ years across the manufacturing supply chain.
+At Husky Technologies I build ETL pipelines, workflow automation and Power BI reporting on Baan (Infor LN)
+and SAP BusinessObjects data. That work has produced 25+ automated tools and reports, cut data-entry
+errors by 97.3%, and saved up to 3 hours of manual work a day.
+
+This repository is my portfolio site plus three working analytics projects, each with source, SQL, tests
+and documentation.
+
+![Portfolio home page](assets/images/screenshots/home.png)
+
+---
+
+## Projects
+
+All three are independent demonstrations on **synthetic data**. No employer data, systems or code are used.
+
+| | Project | Business question | Highlights |
+|---|---|---|---|
+| 01 | **[Supply Chain Intelligence Dashboard](projects/supply-chain/)** · [live](https://tylerthomas-dev.github.io/projects/supply-chain/) | Where is fulfilment breaking down, and why? | 10,000 reproducible orders · SQL star schema with CTEs and window functions · KPIs recomputed from raw rows on every filter · data-driven insights · CSV export |
+| 02 | **[Automated Data Quality & ETL Engine](projects/data-quality/)** · [live](https://tylerthomas-dev.github.io/projects/data-quality/) | How do we stop bad records reaching reporting? | Local-only CSV processing · logged corrections, quarantined rejects · configurable rules · pandas twin with **JS ↔ Python parity tests** |
+| 03 | **[A/B Testing & Product Analytics Lab](projects/ab-testing/)** · [live](https://tylerthomas-dev.github.io/projects/ab-testing/) | Is the new checkout better, and better *enough* to ship? | z-test, CI, power and sample size in JS and Python · statistical vs practical significance · SQL over raw event logs with contamination and attribution handling |
+
+| Supply chain | Data quality | A/B testing |
+|---|---|---|
+| ![Supply chain dashboard](assets/images/screenshots/supply-chain.png) | ![Data quality engine](assets/images/screenshots/data-quality.png) | ![A/B testing lab](assets/images/screenshots/ab-testing.png) |
+
+Each project README covers the business problem, architecture, data model, methodology, findings,
+limitations and how it would extend to an enterprise setting.
+
+## Technology
+
+| Layer | Used for |
+|---|---|
+| HTML5, CSS3 (custom properties, no framework), modern JavaScript (ES modules) | The site and all three in-browser demos. No build step |
+| Chart.js 4.4.1 (vendored, MIT) | Charts, lazy-loaded only when needed |
+| Python 3.13 · NumPy · pandas | Data generation, ETL reference engine, statistical analysis |
+| SQL (SQLite) | Analytical queries for projects 1 and 3 |
+| pytest · `node:test` | 83 automated tests |
+| GitHub Actions | CI: tests, dataset reproducibility, SQL runs, link/privacy check |
+| GitHub Pages | Static hosting from `main` |
+
+Self-hosted Inter and JetBrains Mono (OFL). Brand icons come from [Simple Icons](https://simpleicons.org) (CC0);
+UI icons are my own. No analytics, trackers, cookies or third-party requests at runtime.
+
+## Repository structure
+
+```
+├── index.html                 # portfolio home (hero, impact, about, experience, projects, skills, contact)
+├── resume.html                # HTML résumé (prints to the PDF)
+├── 404.html
+├── assets/
+│   ├── css/                   # styles.css (design system), project.css, resume.css
+│   ├── js/                    # main.js, site.js, animations.js, charts.js, previews.js
+│   ├── vendor/                # chart.umd.min.js
+│   ├── fonts/  images/  resume/
+├── projects/
+│   ├── supply-chain/          # index.html, dashboard.js, metrics.js, generate_data.py, analysis.sql, run_analysis.py, RESULTS.md
+│   ├── data-quality/          # index.html, app.js, validator.js, etl_engine.py, sample_data.csv
+│   └── ab-testing/            # index.html, experiment.js, stats.js, analysis.py, analysis.sql
+├── data/                      # generated supply chain dataset (CSV + compact JSON + reference KPIs)
+├── tests/
+│   ├── js/                    # node:test suites (stats, validator, metrics)
+│   └── python/                # pytest suites (incl. JS ↔ Python parity)
+├── scripts/                   # check_links.py, render_assets.cjs, og-image.html
+├── .github/workflows/ci.yml
+├── requirements.txt  package.json  .nojekyll
+```
+
+## Run locally
+
+The site is static, so any web server works. ES modules need `http://`, not `file://`.
+
+```bash
+git clone https://github.com/tylerthomas-dev/tylerthomas-dev.github.io.git
+cd tylerthomas-dev.github.io
+python3 -m http.server 8000      # → http://localhost:8000
+```
+
+Python scripts (optional):
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python projects/supply-chain/generate_data.py     # regenerate the dataset (byte-identical)
+python projects/supply-chain/run_analysis.py      # SQL analysis → stdout (add --markdown to refresh RESULTS.md)
+python projects/data-quality/etl_engine.py --sample --out-dir output/
+python projects/ab-testing/analysis.py            # simulated logs → SQL → statistics → decision
+```
+
+## Tests
+
+```bash
+npm test                          # 33 JavaScript tests (Node ≥ 22, no npm install needed)
+python -m pytest -q tests/python  # 50 Python tests, incl. running both data-quality engines on the same files
+python scripts/check_links.py     # broken links/anchors/icons + no phone numbers or personal emails
+```
+
+What the tests guarantee:
+
+- **Cross-language agreement.** The browser dashboard's KPIs equal the pandas reference. The JS and Python
+  data-quality engines make identical row-level decisions. JS statistics match Python's `statistics.NormalDist` to 1e-9 or better.
+- **Known answers.** z-test against hand calculation, textbook sample size (10% → 12% ⇒ 3,841 per group), power at that n ≈ 80%.
+- **Data integrity.** The committed dataset is exactly what the generator produces. Business rules hold on every row. SQL results match independent pandas logic.
+- **Edge cases.** Empty files, missing columns, duplicates and key conflicts, invalid emails, negative quantities, ambiguous and impossible dates, degenerate A/B inputs.
+
+## Data sources
+
+| Data | Source |
+|---|---|
+| Supply chain orders | Synthetic: `projects/supply-chain/generate_data.py`, NumPy seed 42 |
+| Data quality sample | Synthetic: hand-written 28-row file with deliberate issues (`sample_data.csv`) |
+| A/B experiment logs | Synthetic: `generate_events()` in `projects/ab-testing/analysis.py`, seed 2026 |
+
+All names (suppliers, warehouses, customers) are fictional.
+
+## Limitations
+
+- Findings in the demos recover patterns built into the simulations. They show the methods work, not facts about a real business.
+- Datasets are sized for the browser (10k rows). Production volumes would need server-side aggregation.
+- The A/B lab is a fixed-horizon frequentist test (no sequential testing, multiple-comparison correction or CUPED).
+- The data-quality engine is rule-based (no fuzzy matching or master-data lookups).
+
+## Maintaining the site
+
+| Task | How |
+|---|---|
+| Edit content | `index.html` (home) and `resume.html`. Plain HTML, no build |
+| Add email / LinkedIn | See the commented template in the `#contact` section of `index.html`, and add a link to `resume.html` |
+| Regenerate the PDF, social image, icons and screenshots | `python3 -m http.server 8000 &` then `node scripts/render_assets.cjs` (needs Playwright) |
+| Change the dataset | Edit `generate_data.py`, run it, commit `data/` (CI checks it's reproducible) |
+| Deploy | Push to `main`. GitHub Pages serves the repository root |
+
+The public résumé leaves out phone number and personal email on purpose.
+
+---
+
+© 2026 Tyler Thomas. Code is shared for review as part of my portfolio.
