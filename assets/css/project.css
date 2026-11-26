@@ -164,6 +164,8 @@ tr.is-selected td { background: var(--accent-soft) !important; }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .legend i.line { height: 2px; width: 14px; border-radius: 1px; }
+.sw--s1 { background: var(--series-1); } .sw--s2 { background: var(--series-2); } .sw--axis { background: var(--chart-axis); }
+.legend i.sw--dot { border-radius: 50%; }
 
 .loading { display: grid; place-items: center; min-height: 200px; color: var(--text-3); font-size: 0.86rem; gap: 10px; }
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4/dSVoIgXMZZgHWimHuldAs7UDSqoH2XtdV6wvjDr+o='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>A/B Testing &amp; Product Analytics Lab — Tyler Thomas</title>
   <meta name="description" content="Interactive two-proportion z-test for a checkout experiment: conversion rates, uplift, p-value, confidence interval, power and sample size — with a recommendation that separates statistical from practical significance.">
   <meta name="theme-color" content="#080b11">
@@ -66,7 +67,7 @@
 
     <section class="container p-section">
       <div class="ab-layout">
-        <form class="panel ab-inputs" id="inputs" novalidate onsubmit="return false" aria-labelledby="in-title">
+        <form class="panel ab-inputs" id="inputs" novalidate aria-labelledby="in-title">
           <div class="panel__head">
             <div><h2 class="panel__title" id="in-title">Experiment data</h2><p class="panel__sub">Enter results or pick a scenario.</p></div>
             <button class="btn btn--sm btn--ghost" type="button" id="reset"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-refresh"/></svg>Reset</button>
@@ -102,8 +103,8 @@
           </fieldset>
         </form>
 
-        <div class="ab-results" aria-live="polite">
-          <div class="ab-verdict" id="verdict" data-tone="info">
+        <div class="ab-results">
+          <div class="ab-verdict" id="verdict" data-tone="info" role="status" aria-live="polite" aria-atomic="true">
             <span class="ab-verdict__icon"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-flask"/></svg></span>
             <div><span class="ab-verdict__label">Recommendation</span><h2 id="verdict-title">—</h2><p id="verdict-text"></p></div>
           </div>
@@ -128,26 +129,26 @@
       <div class="grid-2">
         <div class="panel">
           <div class="panel__head"><div><h3 class="panel__title">Conversion rate by group</h3><p class="panel__sub">Bars show the observed rate; whiskers show each group's confidence interval</p></div></div>
-          <div class="chart-box" style="height:260px"><canvas id="c-conv" role="img" aria-label="Bar chart comparing conversion rates with confidence intervals"></canvas></div>
+          <div class="chart-box h-260"><canvas id="c-conv" role="img" aria-label="Bar chart comparing conversion rates with confidence intervals"></canvas></div>
         </div>
         <div class="panel">
           <div class="panel__head"><div><h3 class="panel__title">Confidence interval for the difference</h3><p class="panel__sub">Where the true lift plausibly lies, against zero and the minimum worthwhile effect</p></div></div>
           <div class="ab-ci" id="ci-viz" role="img" aria-label="Confidence interval visualization"></div>
-          <p class="panel__sub" id="ci-read" style="margin-top:8px"></p>
+          <p class="panel__sub mt-8" id="ci-read"></p>
         </div>
         <div class="panel">
           <div class="panel__head">
             <div><h3 class="panel__title">Sampling distributions</h3><p class="panel__sub">Uncertainty around each observed rate. More overlap means weaker evidence.</p></div>
-            <ul class="legend"><li><i style="background:var(--series-1)"></i>Control A</li><li><i style="background:var(--series-2)"></i>Variant B</li></ul>
+            <ul class="legend"><li><i class="sw sw--s1"></i>Control A</li><li><i class="sw sw--s2"></i>Variant B</li></ul>
           </div>
-          <div class="chart-box" style="height:240px"><canvas id="c-dist" role="img" aria-label="Normal sampling distributions of the two conversion rates"></canvas></div>
+          <div class="chart-box h-240"><canvas id="c-dist" role="img" aria-label="Normal sampling distributions of the two conversion rates"></canvas></div>
         </div>
         <div class="panel">
           <div class="panel__head">
             <div><h3 class="panel__title">Power vs. sample size</h3><p class="panel__sub">Chance of detecting the minimum worthwhile effect at each group size</p></div>
-            <ul class="legend"><li><i class="line" style="background:var(--series-1)"></i>Power</li><li><i style="background:var(--series-2);border-radius:50%"></i>This test</li><li><i class="line" style="background:var(--chart-axis)"></i>Target</li></ul>
+            <ul class="legend"><li><i class="sw sw--s1 line"></i>Power</li><li><i class="sw sw--s2 sw--dot"></i>This test</li><li><i class="sw sw--axis line"></i>Target</li></ul>
           </div>
-          <div class="chart-box" style="height:240px"><canvas id="c-power" role="img" aria-label="Power curve by sample size per group"></canvas></div>
+          <div class="chart-box h-240"><canvas id="c-power" role="img" aria-label="Power curve by sample size per group"></canvas></div>
         </div>
       </div>
     </section>

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4/dSVoIgXMZZgHWimHuldAs7UDSqoH2XtdV6wvjDr+o='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Tyler Thomas — Business Systems Analyst | ERP, BI &amp; Process Automation</title>
   <meta name="description" content="Tyler Thomas is a Business Systems Analyst in the Greater Toronto Area who builds ERP data pipelines, Power BI reporting and workflow automation for manufacturing supply chains. Explore three working analytics projects.">
   <meta name="author" content="Tyler Thomas">
@@ -115,35 +116,35 @@
               <g class="node" data-y="0">
                 <line class="link-base" x1="20" y1="28" x2="44" y2="28"/><circle cx="20" cy="28" r="4" fill="var(--border-strong)"/>
                 <rect x="44" y="0" width="366" height="56" rx="12"/>
-                <use href="assets/images/icons/sprite.svg#i-database" x="60" y="16" width="24" height="24" style="color:var(--accent)"/>
+                <use href="assets/images/icons/sprite.svg#i-database" x="60" y="16" width="24" height="24"/>
                 <text class="node-title" x="96" y="24">ERP Data</text><text class="node-sub" x="96" y="41">Baan / Infor LN · SAP BO</text>
                 <text class="node-status" x="396" y="32" text-anchor="end">queued</text>
               </g>
               <g class="node" data-y="70">
                 <line class="link-base" x1="20" y1="98" x2="44" y2="98"/><circle cx="20" cy="98" r="4" fill="var(--border-strong)"/>
                 <rect x="44" y="70" width="366" height="56" rx="12"/>
-                <use href="assets/images/icons/sprite.svg#i-download" x="60" y="86" width="24" height="24" style="color:var(--accent)"/>
+                <use href="assets/images/icons/sprite.svg#i-download" x="60" y="86" width="24" height="24"/>
                 <text class="node-title" x="96" y="94">Extraction</text><text class="node-sub" x="96" y="111">SQL · PowerShell · scheduled</text>
                 <text class="node-status" x="396" y="102" text-anchor="end">queued</text>
               </g>
               <g class="node" data-y="140">
                 <line class="link-base" x1="20" y1="168" x2="44" y2="168"/><circle cx="20" cy="168" r="4" fill="var(--border-strong)"/>
                 <rect x="44" y="140" width="366" height="56" rx="12"/>
-                <use href="assets/images/icons/sprite.svg#i-shield-check" x="60" y="156" width="24" height="24" style="color:var(--accent)"/>
+                <use href="assets/images/icons/sprite.svg#i-shield-check" x="60" y="156" width="24" height="24"/>
                 <text class="node-title" x="96" y="164">Validation</text><text class="node-sub" x="96" y="181">schema · types · duplicates</text>
                 <text class="node-status" x="396" y="172" text-anchor="end">queued</text>
               </g>
               <g class="node" data-y="210">
                 <line class="link-base" x1="20" y1="238" x2="44" y2="238"/><circle cx="20" cy="238" r="4" fill="var(--border-strong)"/>
                 <rect x="44" y="210" width="366" height="56" rx="12"/>
-                <use href="assets/images/icons/sprite.svg#i-shuffle" x="60" y="226" width="24" height="24" style="color:var(--accent)"/>
+                <use href="assets/images/icons/sprite.svg#i-shuffle" x="60" y="226" width="24" height="24"/>
                 <text class="node-title" x="96" y="234">Transformation</text><text class="node-sub" x="96" y="251">Power Query · Python · VBA</text>
                 <text class="node-status" x="396" y="242" text-anchor="end">queued</text>
               </g>
               <g class="node" data-y="280">
                 <line class="link-base" x1="20" y1="308" x2="44" y2="308"/><circle cx="20" cy="308" r="4" fill="var(--border-strong)"/>
                 <rect x="44" y="280" width="366" height="56" rx="12"/>
-                <use href="assets/images/icons/sprite.svg#i-bar-chart" x="60" y="296" width="24" height="24" style="color:var(--accent)"/>
+                <use href="assets/images/icons/sprite.svg#i-bar-chart" x="60" y="296" width="24" height="24"/>
                 <text class="node-title" x="96" y="304">Business Intelligence</text><text class="node-sub" x="96" y="321">Power BI · KPI dashboards</text>
                 <text class="node-status" x="396" y="312" text-anchor="end">queued</text>
               </g>
@@ -152,12 +153,12 @@
             <div class="terminal"><div class="terminal__line"><span class="p">$</span> run pipeline <span class="dim">--source</span> erp.sales_orders</div></div>
           </div>
           <div class="pipeline__labels">
-            <span class="float-label" style="top:-16px;right:18%">SQL</span>
-            <span class="float-label" style="top:9%;left:-62px">Infor LN</span>
-            <span class="float-label" style="top:30%;right:-58px">Power Query</span>
-            <span class="float-label" style="top:47%;left:-56px">Python</span>
-            <span class="float-label" style="top:64%;right:-52px">PowerShell</span>
-            <span class="float-label" style="bottom:22%;left:-58px">Power BI</span>
+            <span class="float-label fl-1">SQL</span>
+            <span class="float-label fl-2">Infor LN</span>
+            <span class="float-label fl-3">Power Query</span>
+            <span class="float-label fl-4">Python</span>
+            <span class="float-label fl-5">PowerShell</span>
+            <span class="float-label fl-6">Power BI</span>
           </div>
           <p class="pipeline__caption">Conceptual workflow. Illustrative, not production data.</p>
         </div>
@@ -168,7 +169,7 @@
     <section class="section--tight" aria-labelledby="impact-title">
       <div class="container">
         <div class="metrics-head">
-          <h2 id="impact-title">Professional impact <span class="badge badge--real" style="margin-left:8px;vertical-align:middle"><svg aria-hidden="true"><use href="assets/images/icons/sprite.svg#i-check"/></svg>Real workplace results</span></h2>
+          <h2 id="impact-title">Professional impact <span class="badge badge--real metrics-head__badge"><svg aria-hidden="true"><use href="assets/images/icons/sprite.svg#i-check"/></svg>Real workplace results</span></h2>
           <p>Husky Technologies, 2024–present · from my résumé. The project demos further down use synthetic data.</p>
         </div>
         <ul class="metrics">
@@ -186,7 +187,7 @@
           </li>
           <li class="metric card has-light reveal" style="--i:2">
             <div class="metric__value"><span data-count="3">3</span><span class="unit">hrs/day</span></div>
-            <div class="metric__label">Manual work saved, up to 3 hours daily</div>
+            <div class="metric__label">Manual work saved daily (up to)</div>
             <div class="metric__ctx">ETL pipelines replacing manual ERP data prep</div>
             <div class="metric__bar"><i></i></div>
           </li>
@@ -211,7 +212,7 @@
       <div class="container about">
         <div class="about__copy reveal">
           <span class="eyebrow">About</span>
-          <h2 class="section__head-title" id="about-title" style="margin:12px 0 22px;font-size:clamp(1.8rem,3.6vw,2.6rem);letter-spacing:-0.035em">I translate how a business actually runs into systems that support it.</h2>
+          <h2 class="about__title" id="about-title">I translate how a business actually runs into systems that support it.</h2>
           <p>My background is the manufacturing supply chain: materials development, production planning, sales orders and logistics. Before that I kept a four-site warehouse operation connected as an IT support specialist. Both jobs taught me the same thing. Most problems that look technical start as a process nobody has written down.</p>
           <p>So that's where I start. I sit with the people doing the work, map what really happens, and turn it into requirements I can build against. That might be an <strong>ETL pipeline</strong> that pulls Baan (Infor LN) data into analyst-ready datasets, a <strong>VBA or PowerShell automation</strong> with error alerting built in, or a <strong>Power BI dashboard</strong> that lets a team answer its own questions.</p>
           <p>I also care about the unglamorous parts: data validation, documentation, user acceptance testing and SOPs. That's what keeps a solution working after hand-off. The goal stays the same: fewer manual steps, fewer errors, and reporting people trust.</p>
@@ -334,11 +335,11 @@
             <div class="project__body">
               <div class="project__meta"><span class="project__num">01</span><span class="badge badge--sim">Synthetic data</span><span class="badge">Analytics dashboard</span></div>
               <h3 id="p1-title">Supply Chain Intelligence Dashboard</h3>
-              <p class="project__summary">An operations dashboard over 10,000 reproducible, simulated orders. It shows where fulfilment breaks down, which suppliers are slipping and where inventory risk is building.</p>
+              <p class="project__summary">An operations dashboard over 10,000 reproducible, simulated orders. It shows where fulfillment breaks down, which suppliers are slipping and where inventory risk is building.</p>
               <dl class="project__facts">
-                <div><dt>Problem</dt><dd>Late orders surface only after customers complain, because fulfilment, supplier and stock data sit in separate ERP reports.</dd></div>
+                <div><dt>Problem</dt><dd>Late orders surface only after customers complain, because fulfillment, supplier and stock data sit in separate ERP reports.</dd></div>
                 <div><dt>How it works</dt><dd>A seeded Python generator builds the data. SQL (CTEs, window functions) ranks suppliers and tracks month-over-month change. The browser recomputes every KPI from raw rows on each filter change.</dd></div>
-                <div><dt>Outputs</dt><dd>On-time and late rates, fulfilment time, supplier scorecard, warehouse comparison, inventory-risk impact, generated insights, CSV export.</dd></div>
+                <div><dt>Outputs</dt><dd>On-time and late rates, fulfillment time, supplier scorecard, warehouse comparison, inventory-risk impact, generated insights, CSV export.</dd></div>
               </dl>
               <details class="project__more">
                 <summary>Why it matters, limits &amp; next steps <svg aria-hidden="true"><use href="assets/images/icons/sprite.svg#i-chevron-down"/></svg></summary>
@@ -367,11 +368,11 @@
               <div class="mini-kpis">
                 <div class="mini-kpi"><span>Orders</span><b data-pv="orders">—</b></div>
                 <div class="mini-kpi"><span>On-time delivery</span><b data-pv="otd">—</b></div>
-                <div class="mini-kpi"><span>Avg fulfilment</span><b data-pv="fulfil">—</b></div>
+                <div class="mini-kpi"><span>Avg fulfillment</span><b data-pv="fulfil">—</b></div>
               </div>
               <div class="preview-panel">
-                <div class="preview-label" style="margin-bottom:8px"><span>Orders per month</span></div>
-                <div class="chart-box" style="height:170px"><canvas id="pv-sc-chart" role="img" aria-label="Orders per month for the selected region"></canvas></div>
+                <div class="preview-label preview-label--inner"><span>Orders per month</span></div>
+                <div class="chart-box h-170"><canvas id="pv-sc-chart" role="img" aria-label="Orders per month for the selected region"></canvas></div>
               </div>
               <p class="pv-insight" data-pv="insight" aria-live="polite"></p>
             </div>
@@ -417,7 +418,7 @@
                 <div class="mini-kpi"><span>Duplicates</span><b data-dq="duplicates">—</b></div>
               </div>
               <div class="preview-panel">
-                <div class="preview-label" style="margin-bottom:8px"><span>Sample findings</span></div>
+                <div class="preview-label preview-label--inner"><span>Sample findings</span></div>
                 <ul class="pv-issues" id="pv-dq-issues"></ul>
               </div>
             </div>
@@ -450,7 +451,7 @@
             </div>
             <div class="project__preview" data-preview="ab-testing">
               <div class="preview-label"><span>Live preview · edit the numbers</span><span>α = 0.05</span></div>
-              <form class="pv-ab-form" id="pv-ab" onsubmit="return false" novalidate>
+              <form class="pv-ab-form" id="pv-ab" novalidate>
                 <fieldset><legend><i class="pv-key pv-key--a" aria-hidden="true"></i>Control A</legend>
                   <label><span>Visitors</span><input class="pv-input" type="number" min="1" step="1" name="nA" value="10000"></label>
                   <label><span>Conversions</span><input class="pv-input" type="number" min="0" step="1" name="xA" value="1000"></label>

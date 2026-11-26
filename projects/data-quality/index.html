@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4/dSVoIgXMZZgHWimHuldAs7UDSqoH2XtdV6wvjDr+o='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>Data Quality &amp; ETL Engine — Tyler Thomas</title>
   <meta name="description" content="Browser-based CSV validation and cleaning engine: duplicate detection, missing values, invalid emails, numbers and dates, logged corrections and quarantined rejects. Runs locally — files never leave your browser.">
   <meta name="theme-color" content="#080b11">
@@ -86,7 +87,7 @@
             <span><b>Drag &amp; drop a CSV here</b> or <u>browse</u></span>
             <small>UTF-8 · up to 20 MB · processed locally</small>
           </label>
-          <label class="field" style="margin-top:14px"><span id="input-label">Sample: customer orders (28 rows, deliberate issues)</span>
+          <label class="field mt-14"><span id="input-label">Sample: customer orders (28 rows, deliberate issues)</span>
             <textarea class="input dq-textarea" id="csv-input" spellcheck="false" aria-describedby="input-help"></textarea>
           </label>
           <p class="panel__sub" id="input-help">Each line is a record; the first line is the header. Try adding a row with a bad email or a negative quantity.</p>
@@ -113,7 +114,7 @@
               <tbody></tbody>
             </table>
           </div>
-          <p class="panel__sub" style="margin-top:10px">Key columns identify a record. Exact duplicates are quarantined; rows sharing a key but differing in any value are <b>all</b> sent to review.</p>
+          <p class="panel__sub mt-10">Key columns identify a record. Exact duplicates are quarantined; rows sharing a key but differing in any value are <b>all</b> sent to review.</p>
         </div>
       </div>
     </section>
@@ -143,12 +144,12 @@
         </div>
       </div>
 
-      <div class="grid-2" style="margin-top:14px">
+      <div class="grid-2 mt-14">
         <div class="panel"><div class="panel__head"><div><h3 class="panel__title">Issues by rule</h3><p class="panel__sub">Count of failed checks</p></div></div><ul class="dq-bars" id="by-rule"></ul></div>
         <div class="panel"><div class="panel__head"><div><h3 class="panel__title">Issues by column</h3><p class="panel__sub">Where problems originate</p></div></div><ul class="dq-bars" id="by-col"></ul></div>
       </div>
 
-      <div class="panel" style="margin-top:14px">
+      <div class="panel mt-14">
         <div class="panel__head">
           <div><h3 class="panel__title">Before &amp; after</h3><p class="panel__sub">Raw input vs. engine output. <mark class="dq-legend dq-legend--fix">corrected</mark> <mark class="dq-legend dq-legend--err">error</mark></p></div>
           <div class="seg" role="group" aria-label="Preview view" id="view-seg">
@@ -158,10 +159,10 @@
             <button type="button" aria-pressed="false" data-view="corrected">Corrected</button>
           </div>
         </div>
-        <div class="table-wrap" style="max-height:520px" tabindex="0" role="region" aria-label="Before and after comparison table"><table class="data dq-preview" id="preview"><caption class="sr-only">Row-by-row comparison of raw and cleaned values</caption><thead></thead><tbody></tbody></table></div>
+        <div class="table-wrap table-wrap--tall" tabindex="0" role="region" aria-label="Before and after comparison table"><table class="data dq-preview" id="preview"><caption class="sr-only">Row-by-row comparison of raw and cleaned values</caption><thead></thead><tbody></tbody></table></div>
       </div>
 
-      <div class="panel dq-downloads" style="margin-top:14px">
+      <div class="panel dq-downloads mt-14">
         <div><h3 class="panel__title">Export</h3><p class="panel__sub">Generated in your browser from this run.</p></div>
         <div class="dq-dl-buttons">
           <button class="btn btn--sm btn--primary" type="button" data-dl="cleaned" disabled><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-download"/></svg>Cleaned CSV</button>
@@ -181,7 +182,7 @@
         <div><dt>Rejections (quarantined with reasons)</dt><dd>Missing required value, invalid email, non-numeric or non-integer number, out-of-range value (e.g. negative quantity), impossible date (<code>2025-02-30</code>), value outside the allowed list, ID not matching its pattern, wrong field count.</dd></div>
         <div><dt>Ambiguous dates</dt><dd><code>03/07/2025</code> could be 3 July or 7 March. By default it is rejected for review. You can opt in to an MM/DD or DD/MM interpretation; the change is then logged. <code>25/03/2025</code> is unambiguous and converted automatically.</dd></div>
         <div><dt>Exact duplicates</dt><dd>Compared on <em>cleaned</em> values, so <code>"  jane doe"</code> and <code>"Jane Doe"</code> match. The first occurrence is kept; later copies are quarantined with a pointer to the original line.</dd></div>
-        <div><dt>Conflicting keys</dt><dd>Two rows with the same <code>order_id</code> but different values (e.g. quantity 2 vs 20) are <b>both</b> rejected for manual review — the engine cannot know which is correct, so neither is loaded.</dd></div>
+        <div><dt>Conflicting keys</dt><dd>Two rows with the same <code>order_id</code> but different values (e.g. quantity 2 vs 20) are <b>both</b> rejected for manual review. The engine can't know which is correct, so neither is loaded.</dd></div>
         <div><dt>Quality score</dt><dd>Accepted ÷ processed records. Completeness = filled required cells ÷ required cells. Validity = valid ÷ checked non-empty cells. Uniqueness = rows not involved in duplicates ÷ rows.</dd></div>
         <div><dt>Limitations</dt><dd>Rule-based and single-file: no fuzzy matching (e.g. "Jon" vs "John"), no reference-data lookups, no cross-file referential checks. Very large files are limited by browser memory.</dd></div>
       </dl>

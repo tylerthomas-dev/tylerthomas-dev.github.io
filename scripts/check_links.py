@@ -4,6 +4,7 @@ Static site integrity check (runs in CI):
   * every same-page #anchor exists
   * every <use href="…sprite.svg#id"> refers to a symbol that exists
   * no page contains a phone number or personal email address
+  * each page's Content-Security-Policy hashes match its inline scripts
 
 Usage: python scripts/check_links.py
 """
@@ -14,6 +15,8 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlparse
+
+from update_csp import policy
 
 ROOT = Path(__file__).resolve().parents[1]
 SPRITE = ROOT / "assets/images/icons/sprite.svg"
@@ -58,6 +61,12 @@ def check_page(page: Path) -> list[str]:
             errors.append(f"{page.relative_to(ROOT)}: broken {tag} → {ref}")
         elif target.resolve() == SPRITE.resolve() and u.fragment and u.fragment not in SYMBOLS:
             errors.append(f"{page.relative_to(ROOT)}: unknown icon #{u.fragment}")
+    if "scripts" not in page.parts:
+        m = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', text)
+        if not m:
+            errors.append(f"{page.relative_to(ROOT)}: missing Content-Security-Policy")
+        elif m.group(1) != policy(text):
+            errors.append(f"{page.relative_to(ROOT)}: CSP out of date, run scripts/update_csp.py")
     if PHONE.search(text) or EMAIL.search(text):
         errors.append(f"{page.relative_to(ROOT)}: contains a phone number or personal email")
     return errors
