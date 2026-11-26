@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: JavaScript unit tests
+        run: npm test
+
+      - name: Python unit tests (incl. JS ↔ Python parity)
+        run: python -m pytest -q tests/python
+
+      - name: Dataset is reproducible from the generator
+        run: |
+          python projects/supply-chain/generate_data.py
+          git diff --exit-code -- data/
+
+      - name: SQL analysis runs end to end
+        run: |
+          python projects/supply-chain/run_analysis.py > /dev/null
+          python projects/ab-testing/analysis.py > /dev/null
+
+      - name: Links, anchors, icons and privacy check
+        run: python scripts/check_links.py
