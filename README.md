@@ -1,6 +1,7 @@
 # Tyler Thomas · Business Systems Analyst
 
 **Portfolio:** https://tylerthomas-dev.github.io  ·  **Résumé:** [HTML](https://tylerthomas-dev.github.io/resume.html) / [PDF](assets/resume/Tyler-Thomas-Resume.pdf)
+**Contact:** [tylerdonthomas@gmail.com](mailto:tylerdonthomas@gmail.com)  ·  [LinkedIn](https://www.linkedin.com/in/tylerthomas416/)
 
 I'm a systems analyst in the Greater Toronto Area with 4+ years across the manufacturing supply chain.
 At Husky Technologies I build ETL pipelines, workflow automation and Power BI reporting on Baan (Infor LN)
@@ -148,12 +149,12 @@ All names (suppliers, warehouses, customers) are fictional.
 |---|---|
 | Edit content | `index.html` (home) and `resume.html`. Plain HTML, no build |
 | Edit an inline `<script>` | Run `python scripts/update_csp.py` to refresh the page's Content-Security-Policy hashes (CI fails if they drift) |
-| Add email / LinkedIn | See the commented template in the `#contact` section of `index.html`, and add a link to `resume.html` |
+| Change email / LinkedIn | Update the hero icons, `#contact` section and footer in `index.html`, the header of `resume.html`, and `APPROVED_EMAILS` in `scripts/check_links.py`; then regenerate the PDF |
 | Regenerate the PDF, social image, icons and screenshots | `python3 -m http.server 8000 &` then `node scripts/render_assets.cjs` (needs Playwright) |
 | Change the dataset | Edit `generate_data.py`, run it, commit `data/` (CI checks it's reproducible) |
 | Deploy | Push to `main`. GitHub Pages serves the repository root |
 
-The public résumé leaves out phone number and personal email on purpose.
+The public résumé leaves out the phone number on purpose.
 
 ---
 

@@ -3,7 +3,7 @@ Static site integrity check (runs in CI):
   * every local href/src in every HTML page resolves to a file in the repo
   * every same-page #anchor exists
   * every <use href="…sprite.svg#id"> refers to a symbol that exists
-  * no page contains a phone number or personal email address
+  * no page contains a phone number, or a personal email other than the approved one
   * each page's Content-Security-Policy hashes match its inline scripts
 
 Usage: python scripts/check_links.py
@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SPRITE = ROOT / "assets/images/icons/sprite.svg"
 SYMBOLS = set(re.findall(r'<symbol id="([^"]+)"', SPRITE.read_text()))
 PHONE = re.compile(r"\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b")
-EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@(gmail|yahoo|hotmail|outlook|icloud)\.com", re.I)
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@(?:gmail|yahoo|hotmail|outlook|icloud)\.com", re.I)
+APPROVED_EMAILS = {"tylerdonthomas@gmail.com"}  # approved for public display by the site owner
 
 
 class Collector(HTMLParser):
@@ -67,7 +68,7 @@ def check_page(page: Path) -> list[str]:
             errors.append(f"{page.relative_to(ROOT)}: missing Content-Security-Policy")
         elif m.group(1) != policy(text):
             errors.append(f"{page.relative_to(ROOT)}: CSP out of date, run scripts/update_csp.py")
-    if PHONE.search(text) or EMAIL.search(text):
+    if PHONE.search(text) or any(e.lower() not in APPROVED_EMAILS for e in EMAIL.findall(text)):
         errors.append(f"{page.relative_to(ROOT)}: contains a phone number or personal email")
     return errors
 
