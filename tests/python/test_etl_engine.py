@@ -7,8 +7,8 @@ HEADER = "order_id,customer_name,email,country,order_date,quantity,unit_price,st
 GOOD = "ORD-10001,Jane Doe,jane@example.com,Canada,2025-03-04,2,19.99,Shipped"
 
 
-def run(*rows, **schema):
-    return etl.process_csv("\n".join([HEADER, *rows]), etl.schema_with(**schema))
+def run(*rows):
+    return etl.process_csv("\n".join([HEADER, *rows]))
 
 
 def rules(row):
@@ -65,7 +65,7 @@ def test_correctly_formatted_records_pass_untouched():
     res = run(GOOD, "ORD-10002,Ana Silva,ana@example.com,Mexico,2025-03-05,1,5.00,")
     assert res.summary["accepted"] == 2 and res.summary["rejected"] == 0
     assert all(not r.corrections for r in res.rows)
-    assert res.quality["score"] == 100.0
+    assert res.score == 100.0
 
 
 # --- Behaviour that protects data integrity -------------------------------
@@ -79,12 +79,10 @@ def test_corrections_are_logged_and_raw_preserved():
     assert {c["column"] for c in row.corrections} == set(etl.SAMPLE_SCHEMA["columns"][i]["name"] for i in range(8))
 
 
-def test_ambiguous_dates_rejected_unless_configured():
+def test_ambiguous_dates_are_rejected_not_guessed():
     row = "ORD-10001,Jane Doe,jane@example.com,Canada,03/07/2025,2,19.99,Shipped"
     assert rules(run(row).rows[0]) == ["ambiguous_date"]
-    assert run(row, ambiguousDates="mdy").rows[0].clean["order_date"] == "2025-03-07"
-    assert run(row, ambiguousDates="dmy").rows[0].clean["order_date"] == "2025-07-03"
-    assert run(row.replace("03/07", "25/03")).rows[0].clean["order_date"] == "2025-03-25"
+    assert run(row.replace("03/07", "25/03")).rows[0].clean["order_date"] == "2025-03-25"  # unambiguous → converted
 
 
 @pytest.mark.parametrize("value,rule", [("2025-02-30", "invalid_date"), ("yesterday", "invalid_date")])

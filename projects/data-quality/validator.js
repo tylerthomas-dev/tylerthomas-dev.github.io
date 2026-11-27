@@ -48,7 +48,6 @@ export const SAMPLE_SCHEMA = {
     { name: "status", type: "enum", required: false, transform: "title", allowed: ["Pending", "Shipped", "Delivered", "Cancelled"] },
   ],
   key: ["order_id"],
-  ambiguousDates: "reject", // "reject" | "mdy" | "dmy"
 };
 
 export const SAMPLE_CSV = `order_id,customer_name,email,country,order_date,quantity,unit_price,status
@@ -153,9 +152,9 @@ export function isRealDate(y, m, d) {
 /**
  * Parse a date string → { iso } | { error: rule }.
  * Accepts ISO (YYYY-MM-DD), YYYY/MM/DD, YYYY.MM.DD, "Mar 14, 2025", "14 Mar 2025",
- * and NN/NN/YYYY — the last only when unambiguous or when an interpretation is configured.
+ * and NN/NN/YYYY when unambiguous. 03/07/2025 could be March 7 or July 3, so it is rejected for review.
  */
-export function parseDate(v, ambiguous = "reject") {
+export function parseDate(v) {
   let m;
   const ok = (y, mo, d) => (isRealDate(y, mo, d) ? { iso: `${y}-${pad(mo)}-${pad(d)}` } : { error: "invalid_date" });
   if ((m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) return ok(+m[1], +m[2], +m[3]);
@@ -173,8 +172,6 @@ export function parseDate(v, ambiguous = "reject") {
     if (b > 12 && a <= 12) return ok(y, a, b); // must be M/D/Y
     if (a === b) return ok(y, a, b);           // 05/05 is the same either way
     if (a > 12 && b > 12) return { error: "invalid_date" };
-    if (ambiguous === "mdy") return ok(y, a, b);
-    if (ambiguous === "dmy") return ok(y, b, a);
     return { error: "ambiguous_date" };
   }
   return { error: "invalid_date" };
@@ -191,25 +188,6 @@ export function parseNumber(v, integer = false) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Schema inference (for files that don't match the sample schema)     */
-/* ------------------------------------------------------------------ */
-export function inferSchema(headers, records) {
-  const columns = headers.map((h, j) => {
-    const name = normalizeHeader(h);
-    const vals = records.map((r) => (r[j] ?? "").trim()).filter(Boolean);
-    const share = (fn) => (vals.length ? vals.filter(fn).length / vals.length : 0);
-    let type = "string";
-    if (/e-?mail/.test(name) || share((v) => v.includes("@")) > 0.8) type = "email";
-    else if (share((v) => !parseDate(v, "mdy").error) > 0.8) type = "date";
-    else if (share((v) => !parseNumber(v, true).error) > 0.9) type = "integer";
-    else if (share((v) => !parseNumber(v).error) > 0.9) type = "decimal";
-    return { name, type, required: false, transform: type === "email" ? "lower" : "none" };
-  });
-  const keyCol = columns.find((c) => /(^|_)id$/.test(c.name));
-  return { name: "Inferred from file", columns, key: keyCol ? [keyCol.name] : [], ambiguousDates: "reject" };
-}
-
-/* ------------------------------------------------------------------ */
 /* Main entry point                                                    */
 /* ------------------------------------------------------------------ */
 export function processCSV(text, schema = SAMPLE_SCHEMA) {
@@ -220,8 +198,8 @@ export function processCSV(text, schema = SAMPLE_SCHEMA) {
 export function processRecords(records, schema = SAMPLE_SCHEMA) {
   const result = {
     fatal: null, headers: [], extraColumns: [], schema, rows: [],
-    summary: { processed: 0, accepted: 0, rejected: 0, duplicates: 0, corrected: 0, issues: 0, byRule: {}, byColumn: {} },
-    quality: { score: 0, completeness: 0, validity: 0, uniqueness: 0 },
+    summary: { processed: 0, accepted: 0, rejected: 0, duplicates: 0, corrected: 0, issues: 0, byRule: {} },
+    score: 0,
   };
   if (!records.length || records[0].every((h) => !h.trim())) {
     result.fatal = { rule: "empty_dataset", message: "The file is empty: no header row was found." };
@@ -246,8 +224,6 @@ export function processRecords(records, schema = SAMPLE_SCHEMA) {
     return result;
   }
 
-  let reqCells = 0, reqFilled = 0, checked = 0, valid = 0;
-
   dataRecords.forEach((rec, k) => {
     const line = k + 2; // header is line 1
     const raw = Object.fromEntries(headers.map((h, j) => [h, rec[j] ?? ""]));
@@ -261,13 +237,11 @@ export function processRecords(records, schema = SAMPLE_SCHEMA) {
       const spaced = original.replace(/\s+/g, " ").trim();
       // Enum matching is case-insensitive and maps to the canonical spelling, so skip case transforms there.
       let v = applyTransform(original, c.type === "enum" ? "none" : c.transform);
-      if (c.required) { reqCells++; if (v !== "") reqFilled++; }
       if (v === "") {
         row.clean[c.name] = "";
         if (c.required) row.errors.push({ column: c.name, rule: "missing_value", value: original, message: RULES.missing_value });
         continue;
       }
-      checked++;
       const cased = v;
       const err = (rule, extra = "") => row.errors.push({ column: c.name, rule, value: original, message: RULES[rule] + extra });
       let failed = false;
@@ -285,7 +259,7 @@ export function processRecords(records, schema = SAMPLE_SCHEMA) {
           break;
         }
         case "date": {
-          const r = parseDate(v, schema.ambiguousDates || "reject");
+          const r = parseDate(v);
           if (r.error) { err(r.error); failed = true; } else v = r.iso;
           break;
         }
@@ -303,7 +277,6 @@ export function processRecords(records, schema = SAMPLE_SCHEMA) {
             err("pattern_mismatch", c.patternHint ? ` (expected e.g. ${c.patternHint})` : ""); failed = true;
           }
       }
-      if (!failed) valid++;
       // One logged correction per cell (original → final), naming each step applied.
       if (!failed && v !== original) {
         const steps = [];
@@ -352,7 +325,6 @@ export function processRecords(records, schema = SAMPLE_SCHEMA) {
 
   /* ---- Classification + summary ---- */
   const S = result.summary;
-  let dupLike = 0;
   for (const r of result.rows) {
     if (r.status !== "duplicate" && r.errors.length) r.status = "rejected";
     S.processed++;
@@ -360,20 +332,13 @@ export function processRecords(records, schema = SAMPLE_SCHEMA) {
     else if (r.status === "duplicate") S.duplicates++;
     else S.rejected++;
     if (r.corrections.length && r.status === "accepted") S.corrected++; // accepted after correction
-    if (r.status === "duplicate" || r.errors.some((e) => e.rule === "duplicate_key_conflict")) dupLike++;
     for (const e of r.errors) {
       S.issues++;
       S.byRule[e.rule] = (S.byRule[e.rule] || 0) + 1;
-      S.byColumn[e.column] = (S.byColumn[e.column] || 0) + 1;
     }
   }
-  const ratio = (a, b) => (b ? a / b : 1);
-  result.quality = {
-    score: Math.round(ratio(S.accepted, S.processed) * 1000) / 10,
-    completeness: ratio(reqFilled, reqCells),
-    validity: ratio(valid, checked),
-    uniqueness: ratio(S.processed - dupLike, S.processed),
-  };
+  // Quality score: share of rows that can be loaded as-is or after a logged correction.
+  result.score = S.processed ? Math.round((S.accepted / S.processed) * 1000) / 10 : 0;
   return result;
 }
 
@@ -404,15 +369,4 @@ export function errorReportCSV(result) {
   }
   rows.sort((a, b) => a[0] - b[0] || (a[3] === b[3] ? 0 : a[3] === "error" ? -1 : 1));
   return toCSV(header, rows);
-}
-
-export function summaryJSON(result) {
-  return JSON.stringify({
-    schema: result.schema.name,
-    processed_at: new Date().toISOString(),
-    fatal: result.fatal,
-    summary: result.summary,
-    quality: result.quality,
-    extra_columns: result.extraColumns,
-  }, null, 2);
 }

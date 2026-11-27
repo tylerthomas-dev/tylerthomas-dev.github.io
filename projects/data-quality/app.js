@@ -13,82 +13,30 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const PREVIEW_LIMIT = 400;
 const TEXTAREA_LIMIT = 300_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, prefersReducedMotion() ? 0 : ms));
-const clone = (o) => JSON.parse(JSON.stringify(o));
+const state = { text: V.SAMPLE_CSV, source: "sample", result: null, view: "all", running: false };
 
-const state = {
-  text: V.SAMPLE_CSV,
-  source: "sample",
-  schema: clone(V.SAMPLE_SCHEMA),
-  result: null,
-  view: "all",
-  running: false,
-};
-
-/* ---------------- Rules editor ---------------- */
-const TYPES = ["string", "email", "integer", "decimal", "date", "enum"];
-const TRANSFORMS = { none: "Trim only", title: "Title Case", upper: "UPPER", lower: "lower" };
-
-function ruleCell(c, i) {
-  if (c.type === "integer" || c.type === "decimal") {
-    return `<label class="sr-only" for="min-${i}">Minimum for ${c.name}</label>
-      <input class="input" style="width:84px" type="number" step="any" id="min-${i}" data-i="${i}" data-prop="min" value="${c.min ?? ""}" placeholder="min">`;
-  }
-  if (c.type === "enum") {
-    return `<label class="sr-only" for="allowed-${i}">Allowed values for ${c.name}</label>
-      <input class="input" id="allowed-${i}" data-i="${i}" data-prop="allowed" value="${escapeHTML((c.allowed || []).join(", "))}" placeholder="comma-separated">`;
-  }
-  if (c.type === "string" && c.pattern) return `<span class="rule-text">pattern <code>${escapeHTML(c.pattern)}</code></span>`;
-  if (c.type === "email") return `<span class="rule-text">name@domain.tld</span>`;
-  if (c.type === "date") return `<span class="rule-text">real calendar date → ISO 8601</span>`;
-  return `<span class="rule-text">—</span>`;
+/* ---------------- Rules table (generated from the schema, so it can't drift) ---------------- */
+function describe(c) {
+  const check = c.type === "email" ? "Valid email address"
+    : c.type === "integer" ? `Whole number ≥ ${c.min}`
+    : c.type === "decimal" ? `Number ≥ ${c.min}`
+    : c.type === "date" ? "Real calendar date; ambiguous dates (03/07/2025) rejected"
+    : c.type === "enum" ? `One of: ${c.allowed.join(", ")}`
+    : c.pattern ? `Format like ${c.patternHint}` : "Not empty";
+  const fixes = ["trim spaces"];
+  if (c.type === "enum") fixes.push(c.aliases ? "fix case, map aliases (USA → United States)" : "fix case");
+  else if (c.transform === "title") fixes.push("Title Case");
+  else if (c.transform === "upper") fixes.push("UPPER-case");
+  else if (c.transform === "lower") fixes.push("lower-case");
+  if (c.type === "date") fixes.push("convert to YYYY-MM-DD");
+  if (c.type === "integer" || c.type === "decimal") fixes.push("remove $ and commas");
+  return { check, fix: fixes.join(", ") };
 }
-
 function renderRules() {
-  const key = new Set(state.schema.key || []);
-  $("#rules tbody").innerHTML = state.schema.columns.map((c, i) => `
-    <tr>
-      <th scope="row"><code>${escapeHTML(c.name)}</code></th>
-      <td><select class="select" data-i="${i}" data-prop="type" aria-label="Type for ${escapeHTML(c.name)}">${TYPES.map((t) => `<option ${t === c.type ? "selected" : ""}>${t}</option>`).join("")}</select></td>
-      <td><input type="checkbox" data-i="${i}" data-prop="required" ${c.required ? "checked" : ""} aria-label="${escapeHTML(c.name)} is required"></td>
-      <td><input type="checkbox" data-i="${i}" data-prop="key" ${key.has(c.name) ? "checked" : ""} aria-label="${escapeHTML(c.name)} is part of the record key"></td>
-      <td><select class="select" data-i="${i}" data-prop="transform" aria-label="Standardization for ${escapeHTML(c.name)}">${Object.entries(TRANSFORMS).map(([v, l]) => `<option value="${v}" ${v === (c.transform || "none") ? "selected" : ""}>${l}</option>`).join("")}</select></td>
-      <td>${ruleCell(c, i)}</td>
-    </tr>`).join("");
-  $("#ambiguous").value = state.schema.ambiguousDates || "reject";
-}
-
-$("#rules").addEventListener("change", (e) => {
-  const el = e.target.closest("[data-prop]");
-  if (!el) return;
-  const c = state.schema.columns[+el.dataset.i];
-  const prop = el.dataset.prop;
-  if (prop === "required") c.required = el.checked;
-  else if (prop === "key") {
-    const k = new Set(state.schema.key || []);
-    el.checked ? k.add(c.name) : k.delete(c.name);
-    state.schema.key = state.schema.columns.map((x) => x.name).filter((n) => k.has(n));
-  } else if (prop === "type") { c.type = el.value; if (c.type === "enum" && !c.allowed) c.allowed = []; renderRules(); }
-  else if (prop === "transform") c.transform = el.value;
-  else if (prop === "min") c.min = el.value === "" ? undefined : Number(el.value);
-  else if (prop === "allowed") c.allowed = el.value.split(",").map((s) => s.trim()).filter(Boolean);
-  state.schema.name = state.schema.name.replace(/( \(edited\))?$/, " (edited)");
-  setStatus("Rules changed. Re-run the pipeline to apply them.");
-});
-$("#ambiguous").addEventListener("change", (e) => { state.schema.ambiguousDates = e.target.value; setStatus("Date rule changed. Re-run to apply."); });
-$("#schema-mode").addEventListener("change", (e) => applySchemaMode(e.target.value));
-
-function applySchemaMode(mode) {
-  if (mode === "infer") {
-    const recs = V.parseCSV(state.text);
-    if (!recs.length) { toast("Add some CSV data first"); $("#schema-mode").value = "sample"; return; }
-    state.schema = V.inferSchema(recs[0], recs.slice(1));
-    state.schema.ambiguousDates = $("#ambiguous").value;
-  } else {
-    state.schema = clone(V.SAMPLE_SCHEMA);
-  }
-  $("#schema-mode").value = mode;
-  renderRules();
-  setStatus(mode === "infer" ? "Schema inferred from the file. Review types and required columns, then run." : "Predefined order-import schema restored.");
+  $("#rules tbody").innerHTML = V.SAMPLE_SCHEMA.columns.map((c) => {
+    const d = describe(c);
+    return `<tr><th scope="row"><code>${c.name}</code></th><td>${c.required ? "Yes" : "No"}</td><td>${escapeHTML(d.check)}</td><td>${escapeHTML(d.fix)}</td></tr>`;
+  }).join("");
 }
 
 /* ---------------- Input ---------------- */
@@ -111,12 +59,6 @@ function readFile(file) {
   reader.onload = () => {
     const text = String(reader.result);
     setText(text, `${file.name} · ${(file.size / 1024).toFixed(1)} KB`, "file");
-    // If the file doesn't carry the predefined required columns, offer inference automatically.
-    const recs = V.parseCSV(text);
-    const headers = recs[0]?.map(V.normalizeHeader) || [];
-    const fits = V.SAMPLE_SCHEMA.columns.filter((c) => c.required).every((c) => headers.includes(c.name));
-    applySchemaMode(fits ? "sample" : "infer");
-    if (!fits) toast("Columns differ from the order schema, so rules were inferred from your file");
     run();
   };
   reader.onerror = () => toast("Could not read that file");
@@ -133,7 +75,6 @@ window.addEventListener("drop", (e) => e.preventDefault());
 
 $("#load-sample").addEventListener("click", () => {
   setText(V.SAMPLE_CSV, "Sample: customer orders (28 rows, deliberate issues)", "sample");
-  applySchemaMode("sample");
   run();
 });
 
@@ -161,7 +102,7 @@ async function run() {
   resetPipeline();
   setStatus("Processing locally…");
   const t0 = performance.now();
-  const result = V.processCSV(state.text, state.schema);
+  const result = V.processCSV(state.text);
   const ms = performance.now() - t0;
   state.result = result;
 
@@ -177,7 +118,7 @@ async function run() {
     await stepTo(1, `${S.issues} issues`);
     await stepTo(2, `${result.rows.reduce((n, r) => n + r.corrections.length, 0)} fixes`);
     await stepTo(3, `${S.accepted} accepted`);
-    await stepTo(4, "4 files", 300);
+    await stepTo(4, "3 files", 300);
     renderResults(result);
     setStatus(`Done in ${ms < 1 ? "<1" : ms.toFixed(0)} ms · ${S.processed} rows · nothing left your browser.`);
   }
@@ -190,28 +131,24 @@ $("#run").addEventListener("click", run);
 function renderFatal(f) {
   const box = $("#fatal");
   box.hidden = false;
-  const hint = f.rule === "missing_required_column"
-    ? ` <button class="btn btn--sm" type="button" id="switch-infer" style="margin-left:6px">Infer rules from this file instead</button>` : "";
-  box.querySelector("span").innerHTML = `<b>File rejected:</b> ${escapeHTML(f.message)}${hint}`;
-  $("#switch-infer")?.addEventListener("click", () => { applySchemaMode("infer"); run(); });
+  const hint = f.rule === "missing_required_column" ? " The engine expects the order-import format shown in the rules table. Use “Restore sample” to see an example." : "";
+  box.querySelector("span").innerHTML = `<b>File rejected:</b> ${escapeHTML(f.message + hint)}`;
   $("#res-sub").textContent = "No rows were processed, so nothing was loaded downstream.";
   $("#summary").style.opacity = 0.35;
   document.querySelectorAll("[data-dl]").forEach((b) => (b.disabled = true));
   $("#preview thead").innerHTML = ""; $("#preview tbody").innerHTML = "";
-  $("#by-rule").innerHTML = $("#by-col").innerHTML = `<li class="empty">—</li>`;
+  $("#by-rule").innerHTML = `<li class="empty">—</li>`;
 }
 
 function renderResults(r) {
   $("#fatal").hidden = true;
   $("#summary").style.opacity = 1;
-  const S = r.summary, Q = r.quality;
-  $("#res-sub").textContent = `Schema: ${r.schema.name}${r.extraColumns.length ? ` · extra columns passed through: ${r.extraColumns.join(", ")}` : ""}`;
+  const S = r.summary;
+  $("#res-sub").textContent = r.extraColumns.length ? `Extra columns passed through untouched: ${r.extraColumns.join(", ")}` : "Every row is accounted for: accepted, rejected or duplicate.";
   document.querySelectorAll("[data-count-key]").forEach((el) => { el.textContent = S[el.dataset.countKey].toLocaleString(); });
-  $("#score").textContent = `${Q.score}%`;
-  $("#ring").setAttribute("aria-label", `Data quality score ${Q.score} percent`);
-  $(".dq-ring__fill").style.strokeDashoffset = String(326.7 * (1 - Q.score / 100));
-  const dim = (label, v) => `<li><span>${label}</span><span class="meter__track"><span class="meter__fill" style="display:block;width:${(v * 100).toFixed(1)}%"></span></span><b>${(v * 100).toFixed(1)}%</b></li>`;
-  $("#dims").innerHTML = dim("Completeness", Q.completeness) + dim("Validity", Q.validity) + dim("Uniqueness", Q.uniqueness);
+  $("#score").textContent = `${r.score}%`;
+  $("#ring").setAttribute("aria-label", `Data quality score ${r.score} percent`);
+  $(".dq-ring__fill").style.strokeDashoffset = String(326.7 * (1 - r.score / 100));
 
   const bars = (obj, labeler) => {
     const entries = Object.entries(obj).sort((a, b) => b[1] - a[1]);
@@ -219,8 +156,7 @@ function renderResults(r) {
     const max = entries[0][1];
     return entries.map(([k, v]) => `<li><span>${labeler(k)}</span><span class="meter__track"><span class="meter__fill" style="display:block;width:${(v / max) * 100}%"></span></span><b>${v}</b></li>`).join("");
   };
-  $("#by-rule").innerHTML = bars(S.byRule, (k) => `<code>${k}</code>`);
-  $("#by-col").innerHTML = bars(S.byColumn, (k) => (k === "*" ? "Whole row" : `<code>${escapeHTML(k)}</code>`));
+  $("#by-rule").innerHTML = bars(S.byRule, (k) => escapeHTML(V.RULES[k] || k));
   document.querySelectorAll("[data-dl]").forEach((b) => (b.disabled = false));
   renderPreview();
 }
@@ -272,10 +208,9 @@ document.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click"
     cleaned: [`${base}_cleaned.csv`, () => V.cleanedCSV(r)],
     rejected: [`${base}_rejected.csv`, () => V.rejectedCSV(r)],
     report: [`${base}_error_report.csv`, () => V.errorReportCSV(r)],
-    summary: [`${base}_summary.json`, () => V.summaryJSON(r), "application/json"],
   };
-  const [name, fn, type] = map[b.dataset.dl];
-  downloadText(name, fn(), type);
+  const [name, fn] = map[b.dataset.dl];
+  downloadText(name, fn());
   toast(`Downloaded ${name}`);
 }));
 

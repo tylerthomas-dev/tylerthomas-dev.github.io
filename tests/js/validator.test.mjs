@@ -29,9 +29,8 @@ test("date rule: ISO, unambiguous, ambiguous and impossible dates", () => {
   assert.deepEqual(V.parseDate("14 March 2025"), { iso: "2025-03-14" });
   assert.deepEqual(V.parseDate("25/03/2025"), { iso: "2025-03-25" });
   assert.deepEqual(V.parseDate("03/25/2025"), { iso: "2025-03-25" });
-  assert.deepEqual(V.parseDate("03/07/2025"), { error: "ambiguous_date" });
-  assert.deepEqual(V.parseDate("03/07/2025", "mdy"), { iso: "2025-03-07" });
-  assert.deepEqual(V.parseDate("03/07/2025", "dmy"), { iso: "2025-07-03" });
+  assert.deepEqual(V.parseDate("03/07/2025"), { error: "ambiguous_date" }); // March 7 or July 3? never guessed
+  assert.deepEqual(V.parseDate("07/07/2025"), { iso: "2025-07-07" });      // same either way
   assert.deepEqual(V.parseDate("2025-02-30"), { error: "invalid_date" });
   assert.deepEqual(V.parseDate("2024-02-29"), { iso: "2024-02-29" });
   assert.deepEqual(V.parseDate("2023-02-29"), { error: "invalid_date" });
@@ -59,7 +58,7 @@ test("a clean record is accepted unchanged", () => {
   const r = run(["ORD-10001,Jane Doe,jane@example.com,Canada,2025-03-04,2,19.99,Shipped"]);
   assert.equal(r.summary.accepted, 1);
   assert.equal(r.rows[0].corrections.length, 0);
-  assert.equal(r.quality.score, 100);
+  assert.equal(r.score, 100);
 });
 
 test("safe corrections are applied and logged, original preserved", () => {
@@ -115,14 +114,7 @@ test("bundled sample produces the documented outcome", () => {
   assert.deepEqual(
     { p: r.summary.processed, a: r.summary.accepted, r: r.summary.rejected, d: r.summary.duplicates, c: r.summary.corrected },
     { p: 28, a: 14, r: 13, d: 1, c: 5 });
-  assert.equal(r.quality.score, 50);
+  assert.equal(r.score, 50);
   const total = r.summary.accepted + r.summary.rejected + r.summary.duplicates;
   assert.equal(total, r.summary.processed, "every row is accounted for");
-});
-
-test("schema inference picks sensible types", () => {
-  const recs = V.parseCSV("id,email,signup,qty,amount,name\n1,a@b.com,2025-01-02,3,4.50,Al\n2,c@d.com,2025-01-03,5,1.25,Bo");
-  const s = V.inferSchema(recs[0], recs.slice(1));
-  assert.deepEqual(s.columns.map((c) => c.type), ["integer", "email", "date", "integer", "decimal", "string"]);
-  assert.deepEqual(s.key, ["id"]);
 });

@@ -59,14 +59,10 @@
 .field > span#input-label { text-transform: none; letter-spacing: 0; font-size: 0.8rem; color: var(--text-2); }
 .dq-run { margin-top: 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-.dq-config { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-@media (max-width: 520px) { .dq-config { grid-template-columns: 1fr; } }
-.dq-rules-wrap { max-height: 360px; }
-.dq-rules td { padding: 6px 8px; vertical-align: middle; }
-.dq-rules .select, .dq-rules .input { height: 32px; font-size: 0.8rem; padding: 0 8px; }
-.dq-rules .select { padding-right: 26px; background-position: right 6px center; }
-.dq-rules input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent-strong); }
-.dq-rules .rule-text { font-size: 0.74rem; color: var(--text-3); white-space: normal; min-width: 140px; max-width: 220px; }
+.dq-rules-wrap { max-height: none; }
+table.data.dq-rules td, table.data.dq-rules th { white-space: normal; vertical-align: top; }
+table.data.dq-rules th:first-child { white-space: nowrap; }
+.dq-rules td { font-size: 0.8rem; color: var(--text-2); }
 .dq-rules code { font-size: 0.74rem; }
 
 .dq-summary { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 14px; align-items: stretch; }
@@ -82,9 +78,6 @@
 .dq-ring > div { position: absolute; inset: 0; display: grid; place-content: center; }
 .dq-ring b { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.04em; }
 .dq-ring span { font-size: 0.7rem; color: var(--text-3); }
-.dq-dims { list-style: none; width: 100%; display: grid; gap: 8px; text-align: left; }
-.dq-dims li { display: grid; grid-template-columns: 96px 1fr 48px; gap: 8px; align-items: center; font-size: 0.78rem; color: var(--text-2); }
-.dq-dims b { text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 
 .dq-bars { list-style: none; display: grid; gap: 8px; }
 .dq-bars li { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 30px; gap: 10px; align-items: center; font-size: 0.8rem; color: var(--text-2); }

@@ -8,7 +8,7 @@ scheduled job in front of an ERP import or BI dataflow.
     python projects/data-quality/etl_engine.py input.csv --out-dir output/
     python projects/data-quality/etl_engine.py --sample --out-dir output/
 
-Outputs: cleaned.csv, rejected.csv, error_report.csv, summary.json
+Outputs: cleaned.csv, rejected.csv, error_report.csv, summary.json (for job monitoring)
 Exit code: 0 = processed, 2 = fatal file-level error (e.g. missing columns).
 
 Principles: nothing is silently changed (every correction is logged), nothing
@@ -19,7 +19,6 @@ values are never guessed unless an interpretation is configured.
 from __future__ import annotations
 
 import argparse
-import copy
 import csv
 import io
 import json
@@ -68,7 +67,6 @@ SAMPLE_SCHEMA: dict = {
          "allowed": ["Pending", "Shipped", "Delivered", "Cancelled"]},
     ],
     "key": ["order_id"],
-    "ambiguousDates": "reject",  # "reject" | "mdy" | "dmy"
 }
 
 
@@ -113,7 +111,7 @@ def is_real_date(y: int, m: int, d: int) -> bool:
     return d <= dim
 
 
-def parse_date(v: str, ambiguous: str = "reject") -> tuple[str | None, str | None]:
+def parse_date(v: str) -> tuple[str | None, str | None]:
     """Return (iso, None) or (None, rule)."""
     def ok(y, mo, d):
         return (f"{y}-{mo:02d}-{d:02d}", None) if is_real_date(y, mo, d) else (None, "invalid_date")
@@ -137,10 +135,6 @@ def parse_date(v: str, ambiguous: str = "reject") -> tuple[str | None, str | Non
             return ok(y, a, b)
         if a > 12 and b > 12:
             return None, "invalid_date"
-        if ambiguous == "mdy":
-            return ok(y, a, b)
-        if ambiguous == "dmy":
-            return ok(y, b, a)
         return None, "ambiguous_date"
     return None, "invalid_date"
 
@@ -182,7 +176,7 @@ class EngineResult:
     extra_columns: list = field(default_factory=list)
     rows: list = field(default_factory=list)
     summary: dict = field(default_factory=dict)
-    quality: dict = field(default_factory=dict)
+    score: float = 0.0
 
     # ---- pandas views ---------------------------------------------------
     def cleaned(self) -> pd.DataFrame:
@@ -233,8 +227,7 @@ def process_file(path: str | Path, schema: dict | None = None) -> EngineResult:
 def process_records(records: list[list[str]], schema: dict) -> EngineResult:
     res = EngineResult(schema=schema)
     res.summary = {"processed": 0, "accepted": 0, "rejected": 0, "duplicates": 0, "corrected": 0,
-                   "issues": 0, "byRule": {}, "byColumn": {}}
-    res.quality = {"score": 0, "completeness": 0, "validity": 0, "uniqueness": 0}
+                   "issues": 0, "byRule": {}}
 
     if not records or all(not h.strip() for h in records[0]):
         res.fatal = {"rule": "empty_dataset", "message": "The file is empty: no header row was found."}
@@ -254,7 +247,6 @@ def process_records(records: list[list[str]], schema: dict) -> EngineResult:
         res.fatal = {"rule": "empty_dataset", "message": "The file has a header row but no data rows."}
         return res
 
-    req_cells = req_filled = checked = valid = 0
     for k, rec in enumerate(data):
         raw = {h: (rec[j] if j < len(rec) else "") for j, h in enumerate(headers)}
         row = RowResult(line=k + 2, raw=raw)
@@ -265,15 +257,11 @@ def process_records(records: list[list[str]], schema: dict) -> EngineResult:
             original = raw[c["name"]]
             spaced = re.sub(r"\s+", " ", original).strip()
             v = apply_transform(original, None if c["type"] == "enum" else c.get("transform"))
-            if c.get("required"):
-                req_cells += 1
-                req_filled += v != ""
             if v == "":
                 row.clean[c["name"]] = ""
                 if c.get("required"):
                     row.errors.append({"column": c["name"], "rule": "missing_value", "value": original, "message": RULES["missing_value"]})
                 continue
-            checked += 1
             cased = v
             failed = False
 
@@ -295,7 +283,7 @@ def process_records(records: list[list[str]], schema: dict) -> EngineResult:
                     if c.get("max") is not None and n > c["max"]:
                         err("out_of_range", f" (maximum {c['max']})"); failed = True
             elif t == "date":
-                iso, rule = parse_date(v, schema.get("ambiguousDates", "reject"))
+                iso, rule = parse_date(v)
                 if rule:
                     err(rule); failed = True
                 else:
@@ -314,7 +302,6 @@ def process_records(records: list[list[str]], schema: dict) -> EngineResult:
                 err("pattern_mismatch", f" (expected e.g. {c['patternHint']})" if c.get("patternHint") else ""); failed = True
 
             if not failed:
-                valid += 1
                 if v != original:
                     steps = []
                     if spaced != original:
@@ -332,7 +319,6 @@ def process_records(records: list[list[str]], schema: dict) -> EngineResult:
     _flag_duplicates(res, cols)
 
     S = res.summary
-    dup_like = 0
     for r in res.rows:
         if r.status != "duplicate" and r.errors:
             r.status = "rejected"
@@ -340,20 +326,12 @@ def process_records(records: list[list[str]], schema: dict) -> EngineResult:
         S["accepted" if r.status == "accepted" else "duplicates" if r.status == "duplicate" else "rejected"] += 1
         if r.corrections and r.status == "accepted":
             S["corrected"] += 1
-        if r.status == "duplicate" or any(e["rule"] == "duplicate_key_conflict" for e in r.errors):
-            dup_like += 1
         for e in r.errors:
             S["issues"] += 1
             S["byRule"][e["rule"]] = S["byRule"].get(e["rule"], 0) + 1
-            S["byColumn"][e["column"]] = S["byColumn"].get(e["column"], 0) + 1
 
-    ratio = lambda a, b: a / b if b else 1.0  # noqa: E731
-    res.quality = {
-        "score": round(ratio(S["accepted"], S["processed"]) * 1000) / 10,
-        "completeness": ratio(req_filled, req_cells),
-        "validity": ratio(valid, checked),
-        "uniqueness": ratio(S["processed"] - dup_like, S["processed"]),
-    }
+    # Quality score: share of rows that can be loaded as-is or after a logged correction.
+    res.score = round(S["accepted"] / S["processed"] * 1000) / 10 if S["processed"] else 0.0
     return res
 
 
@@ -389,13 +367,6 @@ def _flag_duplicates(res: EngineResult, cols: list[dict]) -> None:
                                        "message": f"{RULES['duplicate_key_conflict']} (lines {others})"})
 
 
-def schema_with(**overrides) -> dict:
-    """Copy of the sample schema with top-level overrides (e.g. ambiguousDates='dmy')."""
-    s = copy.deepcopy(SAMPLE_SCHEMA)
-    s.update(overrides)
-    return s
-
-
 def write_outputs(res: EngineResult, out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     opts = dict(index=False, lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
@@ -403,7 +374,7 @@ def write_outputs(res: EngineResult, out_dir: Path) -> None:
     res.rejected().to_csv(out_dir / "rejected.csv", **opts)
     res.error_report().to_csv(out_dir / "error_report.csv", **opts)
     (out_dir / "summary.json").write_text(json.dumps(
-        {"schema": res.schema["name"], "fatal": res.fatal, "summary": res.summary, "quality": res.quality,
+        {"schema": res.schema["name"], "summary": res.summary, "score": res.score,
          "extra_columns": res.extra_columns}, indent=2) + "\n")
 
 
@@ -412,19 +383,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("input", nargs="?", type=Path, help="CSV file to process")
     ap.add_argument("--sample", action="store_true", help="process the bundled sample_data.csv")
     ap.add_argument("--out-dir", type=Path, default=Path("output"))
-    ap.add_argument("--ambiguous-dates", choices=["reject", "mdy", "dmy"], default="reject")
     args = ap.parse_args(argv)
     src = SAMPLE_PATH if args.sample or not args.input else args.input
-    res = process_file(src, schema_with(ambiguousDates=args.ambiguous_dates))
+    res = process_file(src)
     if res.fatal:
         print(f"FATAL [{res.fatal['rule']}]: {res.fatal['message']}", file=sys.stderr)
         return 2
     write_outputs(res, args.out_dir)
-    S, Q = res.summary, res.quality
+    S = res.summary
     print(f"{src.name}: processed {S['processed']} · accepted {S['accepted']} · rejected {S['rejected']} · "
           f"duplicates {S['duplicates']} · corrected {S['corrected']}")
-    print(f"quality score {Q['score']}% (completeness {Q['completeness']:.1%}, validity {Q['validity']:.1%}, "
-          f"uniqueness {Q['uniqueness']:.1%}) → {args.out_dir}/")
+    print(f"quality score {res.score}% → {args.out_dir}/")
     return 0
 
 

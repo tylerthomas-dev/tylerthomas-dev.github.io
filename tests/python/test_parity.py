@@ -25,30 +25,27 @@ CASES = {
 JS = """
 import * as V from './projects/data-quality/validator.js';
 const text = await new Promise(r => { let s=''; process.stdin.on('data', d => s += d); process.stdin.on('end', () => r(s)); });
-const res = V.processCSV(text, { ...V.SAMPLE_SCHEMA, ambiguousDates: process.argv[1] || 'reject' });
-console.log(JSON.stringify({ fatal: res.fatal, summary: res.summary, quality: res.quality,
+const res = V.processCSV(text);
+console.log(JSON.stringify({ fatal: res.fatal, summary: res.summary, score: res.score,
   rows: res.rows.map(r => ({ line: r.line, status: r.status, clean: r.clean, errors: r.errors.map(e => [e.column, e.rule]).sort(),
                               corrections: r.corrections.map(c => [c.column, c.from, c.to, c.rule]) })) }));
 """
 
 
-def run_js(text: str, ambiguous: str = "reject") -> dict:
-    out = subprocess.run([NODE, "--input-type=module", "-e", JS, ambiguous], input=text, capture_output=True,
+def run_js(text: str) -> dict:
+    out = subprocess.run([NODE, "--input-type=module", "-e", JS], input=text, capture_output=True,
                          text=True, cwd=ROOT, check=True)
     return json.loads(out.stdout)
 
 
 @pytest.mark.parametrize("name", list(CASES))
-@pytest.mark.parametrize("ambiguous", ["reject", "dmy"])
-def test_js_and_python_agree(name, ambiguous):
+def test_js_and_python_agree(name):
     text = CASES[name]
-    js = run_js(text, ambiguous)
-    py = etl.process_csv(text, etl.schema_with(ambiguousDates=ambiguous))
+    js = run_js(text)
+    py = etl.process_csv(text)
     assert js["fatal"] == py.fatal
     assert js["summary"] == py.summary
-    for k in ("completeness", "validity", "uniqueness"):
-        assert js["quality"][k] == pytest.approx(py.quality[k], abs=1e-12)
-    assert js["quality"]["score"] == py.quality["score"]
+    assert js["score"] == py.score
     assert len(js["rows"]) == len(py.rows)
     for j, p in zip(js["rows"], py.rows):
         assert j["line"] == p.line
