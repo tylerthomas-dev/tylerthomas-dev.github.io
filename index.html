@@ -335,16 +335,16 @@
             <div class="project__body">
               <div class="project__meta"><span class="project__num">01</span><span class="badge badge--sim">Synthetic data</span><span class="badge">Analytics dashboard</span></div>
               <h3 id="p1-title">Supply Chain Intelligence Dashboard</h3>
-              <p class="project__summary">An operations dashboard over 10,000 reproducible, simulated orders. It shows where fulfillment breaks down, which suppliers are slipping and where inventory risk is building.</p>
+              <p class="project__summary">Why are orders late? A dashboard over 10,000 simulated orders that finds the answer: low stock causes 39% of late deliveries, plus which suppliers and warehouses fall behind.</p>
               <dl class="project__facts">
                 <div><dt>Problem</dt><dd>Late orders surface only after customers complain, because fulfillment, supplier and stock data sit in separate ERP reports.</dd></div>
-                <div><dt>How it works</dt><dd>A seeded Python generator builds the data. SQL (CTEs, window functions) ranks suppliers and tracks month-over-month change. The browser recomputes every KPI from raw rows on each filter change.</dd></div>
-                <div><dt>Outputs</dt><dd>On-time and late rates, fulfillment time, supplier scorecard, warehouse comparison, inventory-risk impact, generated insights, CSV export.</dd></div>
+                <div><dt>How it works</dt><dd>Python generates reproducible data. SQL (CTEs, window functions) ranks suppliers and measures the low-stock effect. The browser recalculates every KPI from the raw rows when you filter.</dd></div>
+                <div><dt>Outputs</dt><dd>On-time and late rates, supplier ranking, warehouse comparison, low stock vs. late rate, three generated insights, CSV export.</dd></div>
               </dl>
               <details class="project__more">
                 <summary>Why it matters, limits &amp; next steps <svg aria-hidden="true"><use href="assets/images/icons/sprite.svg#i-chevron-down"/></svg></summary>
                 <dl>
-                  <div><dt>Why it matters</dt><dd>In the generated data, orders placed while stock was below the order quantity were late about 3.7× as often. A manager can't act on a pattern like that until supplier, warehouse and inventory data sit in one place.</dd></div>
+                  <div><dt>Why it matters</dt><dd>Orders placed below the reorder point (about 1 in 4) were late 2.2× as often. The fix is upstream in inventory, not in shipping, and a manager can only see that once the data sits in one place.</dd></div>
                   <div><dt>Assumptions &amp; limits</dt><dd>Synthetic data with embedded patterns. No freight cost, carrier or SKU-level forecasting.</dd></div>
                   <div><dt>Enterprise extension</dt><dd>Swap the generator for a scheduled ERP extract (e.g. Infor LN sales and purchase orders), land it in a warehouse, and publish in Power BI with row-level security per region.</dd></div>
                 </dl>
@@ -386,8 +386,8 @@
               <p class="project__summary">A CSV validation and cleaning pipeline that stops bad records before they reach reporting. Every rejection comes with a reason, and nothing is silently changed.</p>
               <dl class="project__facts">
                 <div><dt>Problem</dt><dd>Manual entry introduces duplicates, malformed emails, negative quantities and mixed date formats. Each one breaks a downstream report and erodes trust in it.</dd></div>
-                <div><dt>How it works</dt><dd>A configurable rule engine parses files locally and applies logged corrections: whitespace, casing, aliases and unambiguous dates. It validates types and business rules, and quarantines rejects. A pandas twin applies identical rules and is unit tested.</dd></div>
-                <div><dt>Outputs</dt><dd>Quality score, before/after preview, cleaned CSV, rejected-records file and a cell-level error and change report.</dd></div>
+                <div><dt>How it works</dt><dd>The file is checked in the browser. Safe fixes (spaces, capitalization, date formats) are applied and logged; everything else is rejected with a reason. Ambiguous dates like 03/07 are never guessed. A pandas version applies the same rules, and a test proves both agree row by row.</dd></div>
+                <div><dt>Outputs</dt><dd>Quality score, before/after preview, cleaned CSV, rejected rows with reasons, and a report of every error and fix.</dd></div>
               </dl>
               <details class="project__more">
                 <summary>Why it matters, limits &amp; next steps <svg aria-hidden="true"><use href="assets/images/icons/sprite.svg#i-chevron-down"/></svg></summary>
@@ -429,18 +429,18 @@
             <div class="project__body">
               <div class="project__meta"><span class="project__num">03</span><span class="badge badge--sim">Fictional experiment</span><span class="badge">Product analytics</span></div>
               <h3 id="p3-title">A/B Testing &amp; Product Analytics Lab</h3>
-              <p class="project__summary">A decision tool for a fictional checkout redesign. It tests significance, sizes the experiment, and treats "statistically significant" and "worth shipping" as separate questions.</p>
+              <p class="project__summary">Should we ship the new checkout? The tool answers two separate questions: is the lift real, and is it big enough to be worth shipping?</p>
               <dl class="project__facts">
                 <div><dt>Problem</dt><dd>Teams ship on a raw uplift number without asking whether the difference is real, or big enough to matter.</dd></div>
-                <div><dt>How it works</dt><dd>Two-proportion z-test, Wald confidence interval and power-based sample sizing, in JavaScript and in standard-library Python with matching unit tests. SQL turns raw event logs into test inputs.</dd></div>
-                <div><dt>Outputs</dt><dd>Conversion rates, absolute and relative uplift, z, p-value, CI, sample-ratio and power warnings, and a plain-language recommendation.</dd></div>
+                <div><dt>How it works</dt><dd>A two-proportion z-test, a confidence interval and a sample-size check, in JavaScript and Python with matching tests. SQL turns messy raw event logs into the test inputs.</dd></div>
+                <div><dt>Outputs</dt><dd>Conversion rates, lift, p-value, confidence interval, visitors needed, and one of four decisions: Ship B, Keep A, Real but too small to matter, or No clear winner.</dd></div>
               </dl>
               <details class="project__more">
                 <summary>Why it matters, limits &amp; next steps <svg aria-hidden="true"><use href="assets/images/icons/sprite.svg#i-chevron-down"/></svg></summary>
                 <dl>
                   <div><dt>Why it matters</dt><dd>A non-significant result is not proof that nothing changed, and a significant 0.1 pp lift may not pay for itself. Getting either call wrong ships bad changes or kills good ones.</dd></div>
-                  <div><dt>Assumptions &amp; limits</dt><dd>Fixed-horizon frequentist test. Assumes independent users, no peeking and a single primary metric.</dd></div>
-                  <div><dt>Enterprise extension</dt><dd>Feed from the product event warehouse. Add sequential testing or CUPED variance reduction, guardrail metrics and automated sample-ratio alerts.</dd></div>
+                  <div><dt>Assumptions &amp; limits</dt><dd>Fixed sample size decided up front (no stopping early), independent users, one main metric.</dd></div>
+                  <div><dt>Enterprise extension</dt><dd>Read from the product event warehouse, add guardrail metrics, and support checking results while a test runs (sequential testing).</dd></div>
                 </dl>
               </details>
               <ul class="chips" aria-label="Technologies"><li class="chip">Statistics</li><li class="chip">Python</li><li class="chip">SQL</li><li class="chip">JavaScript</li><li class="chip">Chart.js</li></ul>

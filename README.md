@@ -20,9 +20,9 @@ All three are independent demonstrations on **synthetic data**. No employer data
 
 | | Project | Business question | Highlights |
 |---|---|---|---|
-| 01 | **[Supply Chain Intelligence Dashboard](projects/supply-chain/)** · [live](https://tylerthomas-dev.github.io/projects/supply-chain/) | Where is fulfillment breaking down, and why? | 10,000 reproducible orders · SQL star schema with CTEs and window functions · KPIs recomputed from raw rows on every filter · data-driven insights · CSV export |
-| 02 | **[Automated Data Quality & ETL Engine](projects/data-quality/)** · [live](https://tylerthomas-dev.github.io/projects/data-quality/) | How do we stop bad records reaching reporting? | Local-only CSV processing · logged corrections, quarantined rejects · configurable rules · pandas twin with **JS ↔ Python parity tests** |
-| 03 | **[A/B Testing & Product Analytics Lab](projects/ab-testing/)** · [live](https://tylerthomas-dev.github.io/projects/ab-testing/) | Is the new checkout better, and better *enough* to ship? | z-test, CI, power and sample size in JS and Python · statistical vs practical significance · SQL over raw event logs with contamination and attribution handling |
+| 01 | **[Supply Chain Intelligence Dashboard](projects/supply-chain/)** · [live](https://tylerthomas-dev.github.io/projects/supply-chain/) | Why are orders late? | 10,000 reproducible orders · SQL star schema with CTEs and window functions · finding: low stock causes 39% of late deliveries · live filters and CSV export |
+| 02 | **[Automated Data Quality & ETL Engine](projects/data-quality/)** · [live](https://tylerthomas-dev.github.io/projects/data-quality/) | How do we stop bad data reaching reporting? | Nothing changed or dropped silently · safe fixes logged, the rest rejected with reasons · pandas twin with **JS ↔ Python parity tests** |
+| 03 | **[A/B Testing & Product Analytics Lab](projects/ab-testing/)** · [live](https://tylerthomas-dev.github.io/projects/ab-testing/) | Should we ship the new checkout? | z-test, confidence interval and sample size in JS and Python · four clear outcomes separating *real* from *worth shipping* · SQL over messy event logs |
 
 | Supply chain | Data quality | A/B testing |
 |---|---|---|
@@ -39,7 +39,7 @@ limitations and how it would extend to an enterprise setting.
 | Chart.js 4.4.1 (vendored, MIT) | Charts, lazy-loaded only when needed |
 | Python 3.13 · NumPy · pandas | Data generation, ETL reference engine, statistical analysis |
 | SQL (SQLite) | Analytical queries for projects 1 and 3 |
-| pytest · `node:test` | 83 automated tests |
+| pytest · `node:test` | 78 automated tests |
 | GitHub Actions | CI: tests, dataset reproducibility, SQL runs, link/privacy check |
 | GitHub Pages | Static hosting from `main` |
 
@@ -95,8 +95,8 @@ python projects/ab-testing/analysis.py            # simulated logs → SQL → s
 ## Tests
 
 ```bash
-npm test                          # 33 JavaScript tests (Node ≥ 22, no npm install needed)
-python -m pytest -q tests/python  # 50 Python tests, incl. running both data-quality engines on the same files
+npm test                          # 31 JavaScript tests (Node ≥ 22, no npm install needed)
+python -m pytest -q tests/python  # 47 Python tests, incl. running both data-quality engines on the same files
 python scripts/check_links.py     # links/anchors/icons, CSP hashes, and no phone numbers or personal emails
 ```
 
@@ -104,7 +104,7 @@ What the tests guarantee:
 
 - **Cross-language agreement.** The browser dashboard's KPIs equal the pandas reference. The JS and Python
   data-quality engines make identical row-level decisions. JS statistics match Python's `statistics.NormalDist` to 1e-9 or better.
-- **Known answers.** z-test against hand calculation, textbook sample size (10% → 12% ⇒ 3,841 per group), power at that n ≈ 80%.
+- **Known answers.** z-test against hand calculation, textbook sample size (10% → 12% ⇒ 3,841 per group).
 - **Data integrity.** The committed dataset is exactly what the generator produces. Business rules hold on every row. SQL results match independent pandas logic.
 - **Edge cases.** Empty files, missing columns, duplicates and key conflicts, invalid emails, negative quantities, ambiguous and impossible dates, degenerate A/B inputs.
 
