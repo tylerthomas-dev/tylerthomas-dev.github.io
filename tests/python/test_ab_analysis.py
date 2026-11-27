@@ -24,7 +24,6 @@ def test_textbook_sample_size():
     # Classic example: 10% → 12%, α = 0.05 two-sided, 80% power → 3,841 per group (Fleiss, no continuity correction)
     assert ab.sample_size_per_group(0.10, 0.02) == 3841
     assert ab.sample_size_per_group(0.10, 0.01) == 14751
-    assert ab.achieved_power(0.10, 0.02, 3841, 3841) == pytest.approx(0.80, abs=1e-3)
 
 
 def test_symmetry_and_degenerate_cases():
@@ -46,21 +45,15 @@ def test_invalid_inputs_raise(args, exc):
 
 
 @pytest.mark.parametrize("case,verdict", [
-    ((25000, 2500, 25000, 2900), "Ship Variant B"),
-    ((10000, 1000, 10000, 1120), "Lean towards shipping B"),
-    ((200000, 20000, 200000, 20400), "Significant, but small"),
-    ((12000, 1200, 12000, 1080), "Keep Control A"),
-    ((400, 40, 400, 52), "Inconclusive — keep testing"),
-    ((200000, 20000, 200000, 20050), "No meaningful lift detected"),
+    ((25000, 2500, 25000, 2900), "Ship B"),
+    ((10000, 1000, 10000, 1120), "Ship B"),
+    ((200000, 20000, 200000, 20400), "Real, but too small to matter"),
+    ((12000, 1200, 12000, 1080), "Keep A"),
+    ((400, 40, 400, 52), "No clear winner"),
+    ((200000, 20000, 200000, 20050), "No clear winner"),
 ])
 def test_recommendation_separates_statistical_and_practical_significance(case, verdict):
     assert ab.recommend(ab.two_proportion_ztest(*case), mde=0.01) == verdict
-
-
-def test_srm_check():
-    assert ab.srm_check(10_000, 10_000) == (0.0, 1.0)
-    chi2, p = ab.srm_check(10_300, 9_700)
-    assert chi2 == pytest.approx(18.0) and p < 0.001
 
 
 @pytest.fixture(scope="module")
@@ -102,6 +95,5 @@ def test_sql_handles_data_problems(logs):
     assert (funnel["checkout_view"] >= funnel["begin_checkout"]).all()
     assert (funnel["begin_checkout"] >= funnel["payment_info"]).all()
     assert (funnel["payment_info"] >= funnel["purchase"]).all()
-    cum = res["daily_cumulative_conversion"]
-    last = cum.groupby("variant").tail(1).set_index("variant")
-    assert (last["cum_visitors"] == conv["visitors"]).all()
+    rev = res["revenue_guardrail"].set_index("variant")
+    assert (rev["orders"] == conv["conversions"]).all()  # double-fired events de-duplicated

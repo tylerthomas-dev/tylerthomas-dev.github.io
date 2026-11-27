@@ -2,7 +2,7 @@
  * A/B Testing Lab — UI layer. All statistics live in stats.js (unit-tested).
  */
 import { initChrome, initSQLViewer, escapeHTML, toast } from "../../assets/js/site.js";
-import { loadChart, palette, axes, track, alpha as rgba, css } from "../../assets/js/charts.js";
+import { loadChart, palette, axes, track, css } from "../../assets/js/charts.js";
 import * as S from "./stats.js";
 
 initChrome();
@@ -11,7 +11,6 @@ const $ = (s) => document.querySelector(s);
 const FIELDS = ["nA", "xA", "nB", "xB", "alpha", "mde", "power"];
 const PRESETS = {
   default: { ...S.DEFAULTS },
-  winner: { nA: 25000, xA: 2500, nB: 25000, xB: 2900, alpha: 0.05, mde: 0.01, power: 0.8 },
   small: { nA: 400, xA: 40, nB: 400, xB: 52, alpha: 0.05, mde: 0.01, power: 0.8 },
   tiny: { nA: 200000, xA: 20000, nB: 200000, xB: 20400, alpha: 0.05, mde: 0.01, power: 0.8 },
   worse: { nA: 12000, xA: 1200, nB: 12000, xB: 1080, alpha: 0.05, mde: 0.01, power: 0.8 },
@@ -22,7 +21,7 @@ const pp = (v, d = 2) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)}
 const int = (v) => Math.round(v).toLocaleString("en-US");
 
 let Chart = null;
-const charts = {};
+let conv = null;
 
 /* ---------------- Inputs ---------------- */
 function setInputs(p) {
@@ -72,7 +71,7 @@ function render(inp) {
   $("#verdict-title").textContent = rec.verdict;
   $("#verdict-text").textContent = rec.text;
 
-  $("#warnings").innerHTML = S.warnings(inp, r).map((w) =>
+  $("#warnings").innerHTML = S.warnings(inp).map((w) =>
     `<li class="notice notice--${w.level === "bad" ? "bad" : "warn"}">${icon("alert")}<span>${escapeHTML(w.text)}</span></li>`).join("");
 
   setStat("pA", pct(r.pA));
@@ -89,14 +88,11 @@ function render(inp) {
   setStat("sigDef", `p ${r.significant ? "<" : "≥"} α = ${inp.alpha}`);
   const baseline = r.pA > 0 && r.pA < 1 ? r.pA : 0.5;
   const need = S.sampleSizePerGroup({ baseline, mde: inp.mde, alpha: inp.alpha, power: inp.power });
-  const pw = S.achievedPower({ baseline, mde: inp.mde, nA: inp.nA, nB: inp.nB, alpha: inp.alpha });
   setStat("need", need ? int(need) : "—");
-  setStat("needDef", `for ${pp(inp.mde)} at ${Math.round(inp.power * 100)}% power`);
-  setStat("power", pw == null ? "—" : pct(pw, 0));
-  setStat("powerDef", `to detect ${pp(inp.mde)} with current n`);
+  setStat("needDef", `to detect ${pp(inp.mde)} at ${Math.round(inp.power * 100)}% power (you have ${int(Math.min(inp.nA, inp.nB))})`);
 
   renderCI(r, inp);
-  if (Chart) renderCharts(r, inp, need);
+  if (Chart) renderChart(r);
 }
 
 /* ---------------- CI visualization (SVG) ---------------- */
@@ -171,9 +167,9 @@ const errorBars = {
   },
 };
 
-function createCharts() {
+function createChart() {
   const p = palette();
-  charts.conv = track(new Chart($("#c-conv"), {
+  conv = track(new Chart($("#c-conv"), {
     type: "bar",
     data: { labels: ["Control A", "Variant B"], datasets: [{ data: [0, 0], backgroundColor: [p.s1, p.s2], maxBarThickness: 64, borderRadius: 4 }] },
     plugins: [errorBars],
@@ -183,90 +179,19 @@ function createCharts() {
       plugins: {
         errorBars: { intervals: [] },
         tooltip: { callbacks: { label: (c) => {
-          const ci = charts.conv.options.plugins.errorBars.intervals[c.dataIndex];
+          const ci = conv.options.plugins.errorBars.intervals[c.dataIndex];
           return [` ${pct(c.raw)}`, ` CI ${pct(ci[0])} – ${pct(ci[1])}`];
         } } },
       },
     },
-  }), (c, p) => { c.data.datasets[0].backgroundColor = [p.s1, p.s2]; });
-
-  const lineDs = (label, color) => ({ label, data: [], borderColor: color, backgroundColor: rgba(color, 0.1), fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 });
-  charts.dist = track(new Chart($("#c-dist"), {
-    type: "line",
-    data: { datasets: [lineDs("Control A", p.s1), lineDs("Variant B", p.s2)] },
-    options: {
-      parsing: false,
-      interaction: { mode: "nearest", axis: "x", intersect: false },
-      scales: {
-        x: { type: "linear", grid: { display: false }, border: { color: p.axis }, ticks: { color: p.text3, maxTicksLimit: 6, callback: (v) => (v * 100).toFixed(1) + "%" } },
-        y: { display: false, beginAtZero: true },
-      },
-      plugins: { tooltip: { callbacks: { title: (it) => `Conversion ${(it[0].parsed.x * 100).toFixed(2)}%`, label: (c) => ` ${c.dataset.label}` } } },
-    },
-  }), (c, p) => {
-    Object.assign(c.data.datasets[0], { borderColor: p.s1, backgroundColor: rgba(p.s1, 0.1) });
-    Object.assign(c.data.datasets[1], { borderColor: p.s2, backgroundColor: rgba(p.s2, 0.1) });
-    c.options.scales.x.border.color = p.axis;
-  });
-
-  charts.power = track(new Chart($("#c-power"), {
-    type: "line",
-    data: { datasets: [
-      { label: "Power", data: [], borderColor: p.s1, borderWidth: 2, pointRadius: 0, tension: 0.3 },
-      { label: "This test", data: [], type: "scatter", backgroundColor: p.s2, borderColor: p.surface, borderWidth: 2, pointRadius: 6, pointHoverRadius: 8 },
-      { label: "Target", data: [], borderColor: p.axis, borderWidth: 1.5, pointRadius: 0 },
-    ] },
-    options: {
-      parsing: false,
-      interaction: { mode: "nearest", intersect: false },
-      scales: {
-        x: { type: "linear", beginAtZero: true, grid: { display: false }, border: { color: p.axis }, ticks: { color: p.text3, maxTicksLimit: 6, callback: (v) => Intl.NumberFormat("en-US", { notation: "compact" }).format(v) } },
-        y: { min: 0, max: 1, grid: { color: p.grid }, border: { display: false }, ticks: { color: p.text3, stepSize: 0.2, callback: (v) => Math.round(v * 100) + "%" } },
-      },
-      plugins: { tooltip: { callbacks: {
-        title: (it) => `${int(it[0].parsed.x)} visitors per group`,
-        label: (c) => ` ${c.dataset.label}: ${pct(c.parsed.y, 0)}`,
-      } } },
-    },
-  }), (c, p) => {
-    c.data.datasets[0].borderColor = p.s1;
-    Object.assign(c.data.datasets[1], { backgroundColor: p.s2, borderColor: p.surface });
-    c.data.datasets[2].borderColor = p.axis;
-  });
+  }), (c, pal) => { c.data.datasets[0].backgroundColor = [pal.s1, pal.s2]; });
 }
 
-function renderCharts(r, inp, need) {
-  charts.conv.data.datasets[0].data = [r.pA, r.pB];
-  charts.conv.options.plugins.errorBars.intervals = [r.ciA, r.ciB];
-  charts.conv.options.scales.y.suggestedMax = Math.min(1, Math.max(r.ciA[1], r.ciB[1]) * 1.15);
-  charts.conv.update();
-
-  const seA = Math.sqrt((r.pA * (1 - r.pA)) / inp.nA) || 1e-4;
-  const seB = Math.sqrt((r.pB * (1 - r.pB)) / inp.nB) || 1e-4;
-  const lo = Math.max(0, Math.min(r.pA - 4 * seA, r.pB - 4 * seB));
-  const hi = Math.min(1, Math.max(r.pA + 4 * seA, r.pB + 4 * seB));
-  const pts = (p, se) => Array.from({ length: 121 }, (_, i) => {
-    const x = lo + ((hi - lo) * i) / 120;
-    return { x, y: S.normPdf((x - p) / se) / se };
-  });
-  charts.dist.data.datasets[0].data = pts(r.pA, seA);
-  charts.dist.data.datasets[1].data = pts(r.pB, seB);
-  charts.dist.options.scales.x.min = lo;
-  charts.dist.options.scales.x.max = hi;
-  charts.dist.update();
-
-  const baseline = r.pA > 0 && r.pA < 1 ? r.pA : 0.5;
-  const nNow = Math.min(inp.nA, inp.nB);
-  const xMax = Math.max(nNow * 1.3, (need || nNow) * 1.6, 100);
-  const curve = Array.from({ length: 81 }, (_, i) => {
-    const n = Math.max(2, (xMax * i) / 80);
-    return { x: n, y: S.achievedPower({ baseline, mde: inp.mde, nA: n, nB: n, alpha: inp.alpha }) ?? 0 };
-  });
-  charts.power.data.datasets[0].data = curve;
-  charts.power.data.datasets[1].data = [{ x: nNow, y: S.achievedPower({ baseline, mde: inp.mde, nA: inp.nA, nB: inp.nB, alpha: inp.alpha }) ?? 0 }];
-  charts.power.data.datasets[2].data = [{ x: 0, y: inp.power }, { x: xMax, y: inp.power }];
-  charts.power.options.scales.x.max = xMax;
-  charts.power.update();
+function renderChart(r) {
+  conv.data.datasets[0].data = [r.pA, r.pB];
+  conv.options.plugins.errorBars.intervals = [r.ciA, r.ciB];
+  conv.options.scales.y.suggestedMax = Math.min(1, Math.max(r.ciA[1], r.ciB[1]) * 1.15);
+  conv.update();
 }
 
 /* ---------------- Update loop ---------------- */
@@ -298,10 +223,10 @@ $("#reset").addEventListener("click", () => { setInputs(S.DEFAULTS); markPreset(
 /* ---------------- Boot ---------------- */
 setInputs(S.DEFAULTS);
 update();
-initSQLViewer(new URL("./analysis.sql", import.meta.url), { tabs: $("#sql-tabs"), code: $("#sql-code"), copy: $("#sql-copy"), initial: 1 });
+initSQLViewer(new URL("./analysis.sql", import.meta.url), { tabs: $("#sql-tabs"), code: $("#sql-code"), copy: $("#sql-copy"), initial: 0 });
 loadChart().then((C) => {
   Chart = C;
-  createCharts();
+  createChart();
   update();
 }).catch(() => {
   document.querySelectorAll(".chart-box").forEach((b) => { b.innerHTML = '<p class="panel__sub">Charts could not be loaded. The statistics above are unaffected.</p>'; });

@@ -6,8 +6,8 @@ A/B Testing & Product Analytics Lab — Python reference implementation.
    users exposed to both variants, purchases outside the attribution window,
    double-fired purchase events).
 2. Aggregates them with SQL (analysis.sql, SQLite).
-3. Runs a two-proportion z-test, confidence interval, power analysis and
-   sample-ratio-mismatch check, and prints a recommendation.
+3. Runs a two-proportion z-test, confidence interval and sample-size check,
+   and prints one of four recommendations (same rules as stats.js).
 
 Statistics use only the standard library (statistics.NormalDist), so results
 are reproducible anywhere Python runs.
@@ -103,40 +103,18 @@ def sample_size_per_group(baseline: float, mde: float, alpha: float = 0.05, powe
     return math.ceil(num ** 2 / mde ** 2)
 
 
-def achieved_power(baseline: float, mde: float, n_a: int, n_b: int, alpha: float = 0.05) -> float | None:
-    p1 = baseline
-    p2 = min(0.999999, max(1e-6, baseline + mde))
-    p_bar = (p1 * n_a + p2 * n_b) / (n_a + n_b)
-    se0 = math.sqrt(p_bar * (1 - p_bar) * (1 / n_a + 1 / n_b))
-    se1 = math.sqrt(p1 * (1 - p1) / n_a + p2 * (1 - p2) / n_b)
-    if se1 == 0:
-        return None
-    za = N.inv_cdf(1 - alpha / 2)
-    return N.cdf((abs(mde) - za * se0) / se1) + N.cdf((-abs(mde) - za * se0) / se1)
-
-
-def srm_check(n_a: int, n_b: int, expected_share_a: float = 0.5) -> tuple[float, float]:
-    """Chi-square (1 df) goodness-of-fit against the planned split → (chi2, p_value)."""
-    n = n_a + n_b
-    e_a = n * expected_share_a
-    e_b = n - e_a
-    chi2 = (n_a - e_a) ** 2 / e_a + (n_b - e_b) ** 2 / e_b
-    return chi2, 2 * N.cdf(-math.sqrt(chi2))
+SHIP, KEEP, TOO_SMALL, NO_WINNER = "Ship B", "Keep A", "Real, but too small to matter", "No clear winner"
 
 
 def recommend(res: TestResult, mde: float) -> str:
-    """Verdict label — same decision rules as recommend() in stats.js."""
+    """Four outcomes: is the lift real (significant) and is it big enough (>= mde)?"""
+    if res.significant and res.diff >= mde:
+        return SHIP
     if res.significant and res.diff > 0:
-        if res.ci_low >= mde:
-            return "Ship Variant B"
-        if res.diff >= mde:
-            return "Lean towards shipping B"
-        return "Significant, but small"
+        return TOO_SMALL
     if res.significant and res.diff < 0:
-        return "Keep Control A"
-    if res.ci_low > -mde and res.ci_high < mde:
-        return "No meaningful lift detected"
-    return "Inconclusive — keep testing"
+        return KEEP
+    return NO_WINNER
 
 
 # ---------------------------------------------------------------------------
@@ -211,8 +189,6 @@ def run_queries(con: sqlite3.Connection) -> dict[str, pd.DataFrame]:
 def report(n_a: int, x_a: int, n_b: int, x_b: int, alpha: float, mde: float, power: float) -> str:
     r = two_proportion_ztest(n_a, x_a, n_b, x_b, alpha)
     need = sample_size_per_group(r.p_a, mde, alpha, power)
-    pw = achieved_power(r.p_a, mde, n_a, n_b, alpha)
-    chi2, srm_p = srm_check(n_a, n_b)
     lines = [
         f"Control A : {x_a:,}/{n_a:,} = {r.p_a:.4%}",
         f"Variant B : {x_b:,}/{n_b:,} = {r.p_b:.4%}",
@@ -220,8 +196,6 @@ def report(n_a: int, x_a: int, n_b: int, x_b: int, alpha: float, mde: float, pow
         f"z = {r.z:.4f}, two-sided p = {r.p_value:.6f}",
         f"{r.confidence:.0%} CI for difference: [{r.ci_low * 100:+.3f}, {r.ci_high * 100:+.3f}] pp",
         f"Required n/group for {mde * 100:.2f} pp at {power:.0%} power: {need:,}" if need else "Required n: n/a",
-        f"Achieved power for that effect: {pw:.1%}" if pw is not None else "",
-        f"SRM check: chi2 = {chi2:.2f}, p = {srm_p:.4f}{'  ⚠ possible mismatch' if srm_p < 0.01 else ''}",
         f"Decision: {recommend(r, mde)}",
     ]
     return "\n".join(l for l in lines if l)
@@ -245,7 +219,7 @@ def main() -> None:
     con = build_db(assignments, events)
     results = run_queries(con)
     with pd.option_context("display.width", 140, "display.max_columns", 12):
-        for name in ("assignment_counts", "conversion_by_variant", "funnel_by_variant", "revenue_guardrail"):
+        for name in ("conversion_by_variant", "funnel_by_variant", "revenue_guardrail"):
             print(f"── {name}\n{results[name].to_string(index=False)}\n")
     conv = results["conversion_by_variant"].set_index("variant")
     print("── statistical test (from SQL aggregates)")

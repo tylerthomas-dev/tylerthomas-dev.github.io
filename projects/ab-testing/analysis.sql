@@ -1,5 +1,5 @@
 -- =============================================================================
--- A/B Testing Lab — aggregating experiment results from raw event logs
+-- A/B Testing Lab: turning raw event logs into test inputs
 -- Dialect: SQLite 3.25+ (window functions). Runs against the synthetic
 -- tables created by analysis.py:
 --
@@ -13,19 +13,6 @@
 --   * a conversion = at least one purchase within 7 days after assignment
 --   * duplicate purchase events count once (COUNT DISTINCT user)
 -- =============================================================================
-
-
--- name: assignment_counts
--- Sample-ratio-mismatch input: raw assignment counts and contamination by variant.
-SELECT
-    variant,
-    COUNT(DISTINCT user_id)                                       AS assigned_users,
-    ROUND(100.0 * COUNT(DISTINCT user_id)
-          / SUM(COUNT(DISTINCT user_id)) OVER (), 2)              AS pct_of_users
-FROM assignments
-WHERE experiment_id = 'checkout_redesign'
-GROUP BY variant
-ORDER BY variant;
 
 
 -- name: conversion_by_variant
@@ -103,39 +90,6 @@ SELECT variant,
 FROM steps
 GROUP BY variant
 ORDER BY variant;
-
-
--- name: daily_cumulative_conversion
--- Cumulative conversion rate by assignment day (for spotting novelty effects
--- and — importantly — NOT for stopping the test early when p dips below 0.05).
-WITH exposed AS (
-    SELECT user_id, variant, assigned_at FROM (
-        SELECT user_id, variant, assigned_at,
-               ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY assigned_at) AS rn,
-               MIN(variant) OVER (PARTITION BY user_id)                    AS v_min,
-               MAX(variant) OVER (PARTITION BY user_id)                    AS v_max
-        FROM assignments WHERE experiment_id = 'checkout_redesign'
-    ) WHERE rn = 1 AND v_min = v_max   -- single-variant users only (SQLite lacks COUNT(DISTINCT) OVER)
-),
-daily AS (
-    SELECT date(x.assigned_at) AS day, x.variant,
-           COUNT(*) AS visitors,
-           SUM(CASE WHEN EXISTS (
-                   SELECT 1 FROM events e
-                   WHERE e.user_id = x.user_id AND e.event_name = 'purchase'
-                     AND e.event_time >= x.assigned_at
-                     AND e.event_time <  datetime(x.assigned_at, '+7 days')
-               ) THEN 1 ELSE 0 END) AS conversions
-    FROM exposed x
-    GROUP BY day, x.variant
-)
-SELECT day, variant,
-       SUM(visitors)    OVER w AS cum_visitors,
-       SUM(conversions) OVER w AS cum_conversions,
-       ROUND(1.0 * SUM(conversions) OVER w / SUM(visitors) OVER w, 4) AS cum_conversion_rate
-FROM daily
-WINDOW w AS (PARTITION BY variant ORDER BY day ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
-ORDER BY day, variant;
 
 
 -- name: revenue_guardrail

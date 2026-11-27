@@ -1,12 +1,11 @@
 /**
  * A/B Testing & Product Analytics Lab — statistics core (pure functions).
  *
- * Methods (fixed-horizon, frequentist):
- *  - Two-proportion z-test with pooled standard error (H0: pA = pB), two-sided.
- *  - Wald confidence interval for pB − pA with unpooled standard error.
- *  - Sample size per group for a target absolute minimum detectable effect.
- *  - Achieved power at the observed sample size.
- *  - Sample-ratio-mismatch check (chi-square, 1 df) against the planned split.
+ * One question: should we ship the new checkout (B)?
+ *  - Two-proportion z-test, pooled standard error (H0: pA = pB), two-sided  → is the lift real?
+ *  - Confidence interval for pB − pA, unpooled standard error               → how big could it be?
+ *  - Sample size per group for the minimum worthwhile effect                 → do we have enough data?
+ *  - recommend(): four plain-language outcomes combining the above.
  *
  * Mirrors analysis.py (which uses Python's statistics.NormalDist); unit tests
  * compare both against the same reference values.
@@ -43,8 +42,6 @@ export function erfc(x) {
 /** Standard normal CDF Φ(z). */
 export const normCdf = (z) => 0.5 * erfc(-z / Math.SQRT2);
 
-/** Standard normal pdf φ(z). */
-export const normPdf = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
 
 /** Inverse standard normal CDF (Acklam's rational approximation refined by one Halley step on the exact CDF). */
 export function normInv(p) {
@@ -147,71 +144,55 @@ export function sampleSizePerGroup({ baseline, mde, alpha = 0.05, power = 0.8 })
   return Math.ceil((num * num) / (mde * mde));
 }
 
-/** Probability of detecting a true absolute lift `mde` with the given group sizes. */
-export function achievedPower({ baseline, mde, nA, nB, alpha = 0.05 }) {
-  const p1 = baseline, p2 = Math.min(0.999999, Math.max(1e-6, baseline + mde));
-  const pBar = (p1 * nA + p2 * nB) / (nA + nB);
-  const se0 = Math.sqrt(pBar * (1 - pBar) * (1 / nA + 1 / nB));
-  const se1 = Math.sqrt((p1 * (1 - p1)) / nA + (p2 * (1 - p2)) / nB);
-  if (se1 === 0) return null;
-  const za = normInv(1 - alpha / 2);
-  return normCdf((Math.abs(mde) - za * se0) / se1) + normCdf((-Math.abs(mde) - za * se0) / se1);
-}
-
-/** Sample ratio mismatch: chi-square goodness of fit vs planned split (default 50/50). */
-export function srmCheck(nA, nB, expectedShareA = 0.5) {
-  const n = nA + nB;
-  const eA = n * expectedShareA, eB = n - eA;
-  const chi2 = ((nA - eA) ** 2) / eA + ((nB - eB) ** 2) / eB;
-  const pValue = 2 * normCdf(-Math.sqrt(chi2)); // chi-square(1) tail via |Z|
-  return { chi2, pValue, mismatch: pValue < 0.01 };
-}
-
 /* ------------------------------------------------------------------ */
 /* Interpretation                                                      */
 /* ------------------------------------------------------------------ */
 const pp = (v, d = 2) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)} pp`;
+export const fmtP = (p) => (p < 0.0001 ? "< 0.0001" : p.toFixed(4));
 
-export function warnings(inp, res) {
+/** The z-test relies on a normal approximation that breaks down for tiny counts. */
+export function warnings(inp) {
   const w = [];
   for (const g of ["A", "B"]) {
     const n = inp["n" + g], x = inp["x" + g];
-    if (x < 10 || n - x < 10) w.push({ level: "bad", text: `Group ${g} has fewer than 10 ${x < 10 ? "conversions" : "non-conversions"}. The normal approximation behind the z-test is unreliable; use an exact test or collect more data.` });
+    if (x < 10 || n - x < 10) {
+      w.push({ level: "bad", text: `Group ${g} has fewer than 10 ${x < 10 ? "conversions" : "non-conversions"}, so the z-test's normal approximation is unreliable. Collect more data before trusting this result.` });
+    }
   }
-  const need = sampleSizePerGroup({ baseline: res.pA > 0 && res.pA < 1 ? res.pA : 0.5, mde: inp.mde, alpha: inp.alpha, power: inp.power });
-  if (need && Math.min(inp.nA, inp.nB) < need) {
-    w.push({ level: "warn", text: `Underpowered for a ${(inp.mde * 100).toFixed(2)} pp effect: about ${need.toLocaleString("en-US")} visitors per group are needed for ${(inp.power * 100).toFixed(0)}% power (smallest group has ${Math.min(inp.nA, inp.nB).toLocaleString("en-US")}).` });
-  }
-  const srm = srmCheck(inp.nA, inp.nB);
-  if (srm.mismatch) w.push({ level: "warn", text: `Possible sample ratio mismatch: visitor counts deviate from a 50/50 split (χ² = ${srm.chi2.toFixed(1)}, p = ${fmtP(srm.pValue)}). Check assignment and tracking before trusting the result.` });
   return w;
 }
 
-export const fmtP = (p) => (p < 0.0001 ? "< 0.0001" : p.toFixed(4));
-
 /**
- * Business recommendation. Separates statistical significance (is the
- * difference distinguishable from zero?) from practical significance (is it at
- * least the minimum effect worth shipping?). A non-significant result is never
- * described as proof of no difference.
+ * Four outcomes. "Is it real?" (significance) and "is it big enough?" (the
+ * minimum worthwhile effect, mde) are separate questions, and a non-significant
+ * result is never presented as proof that the variants are the same.
  */
+export const VERDICTS = Object.freeze({
+  SHIP: "Ship B",
+  KEEP: "Keep A",
+  TOO_SMALL: "Real, but too small to matter",
+  NO_WINNER: "No clear winner",
+});
+
 export function recommend(inp, res) {
   const { ci, diff, significant } = res;
   const mde = inp.mde;
   const conf = `${Math.round(res.confidence * 100)}%`;
-  const need = sampleSizePerGroup({ baseline: res.pA > 0 && res.pA < 1 ? res.pA : 0.5, mde, alpha: inp.alpha, power: inp.power });
-  const underpowered = need && Math.min(inp.nA, inp.nB) < need;
+  const range = `${pp(ci[0])} to ${pp(ci[1])}`;
 
+  if (significant && diff >= mde) {
+    const caveat = ci[0] < mde ? ` The true lift could be as low as ${pp(ci[0])}, so keep monitoring after launch.` : "";
+    return { tone: "good", verdict: VERDICTS.SHIP, text: `B's lift of ${pp(diff)} is statistically real and at least the ${pp(mde)} you said is worth shipping (${conf} CI ${range}).${caveat}` };
+  }
   if (significant && diff > 0) {
-    if (ci[0] >= mde) return { tone: "good", verdict: "Ship Variant B", text: `B converts better and the whole ${conf} interval (${pp(ci[0])} to ${pp(ci[1])}) clears the ${pp(mde)} minimum worthwhile effect. The improvement is both statistically and practically significant.` };
-    if (diff >= mde) return { tone: "good", verdict: "Lean towards shipping B", text: `B is significantly better and the best estimate (${pp(diff)}) meets the ${pp(mde)} threshold, but the ${conf} interval reaches down to ${pp(ci[0])}. The true lift may be smaller than hoped. Ship if the change is cheap to maintain, or extend the test to narrow the interval.` };
-    return { tone: "warn", verdict: "Significant, but small", text: `The lift is statistically real but the estimate (${pp(diff)}) is below the ${pp(mde)} effect you said is worth shipping. Weigh the build and maintenance cost before rolling out. Statistical significance alone is not a business case.` };
+    return { tone: "warn", verdict: VERDICTS.TOO_SMALL, text: `B is genuinely better, but only by ${pp(diff)}, below the ${pp(mde)} needed to justify the change. Statistical significance alone isn't a business case.` };
   }
   if (significant && diff < 0) {
-    return { tone: "bad", verdict: "Keep Control A", text: `B performs significantly worse (${pp(diff)}, ${conf} CI ${pp(ci[0])} to ${pp(ci[1])}). Do not ship; investigate what in the redesign is causing drop-off.` };
+    return { tone: "bad", verdict: VERDICTS.KEEP, text: `B converts significantly worse (${pp(diff)}, ${conf} CI ${range}). Don't ship it.` };
   }
-  if (ci[0] > -mde && ci[1] < mde) {
-    return { tone: "info", verdict: "No meaningful lift detected", text: `The difference is not statistically significant, and the ${conf} interval (${pp(ci[0])} to ${pp(ci[1])}) excludes effects as large as ±${(mde * 100).toFixed(2)} pp. B is unlikely to deliver the improvement you were looking for; decide on other grounds (cost, UX, strategy).` };
-  }
-  return { tone: "warn", verdict: "Inconclusive — keep testing", text: `Not statistically significant (p = ${fmtP(res.pValue)}). This does not show the variants are equivalent: the ${conf} interval runs from ${pp(ci[0])} to ${pp(ci[1])}, so B could be meaningfully better or worse.${underpowered ? ` Collect about ${need.toLocaleString("en-US")} visitors per group before deciding.` : ""}` };
+  const need = sampleSizePerGroup({ baseline: res.pA > 0 && res.pA < 1 ? res.pA : 0.5, mde, alpha: inp.alpha, power: inp.power });
+  let next = "";
+  if (need && Math.min(inp.nA, inp.nB) < need) next = ` Keep the test running until about ${need.toLocaleString("en-US")} visitors per group.`;
+  else if (ci[1] < mde) next = ` With this much data the interval rules out a lift of ${pp(mde)} or more, so B is unlikely to be worth shipping.`;
+  return { tone: "warn", verdict: VERDICTS.NO_WINNER, text: `The difference isn't statistically significant (p = ${fmtP(res.pValue)}). That doesn't mean A and B are the same: the true difference could be anywhere from ${range}.${next}` };
 }

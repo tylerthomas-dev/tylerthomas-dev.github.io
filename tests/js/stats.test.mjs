@@ -8,13 +8,13 @@ const close = (a, b, rel = 1e-6, abs = 1e-9) =>
 
 // Generated with projects/ab-testing/analysis.py (Python stdlib NormalDist).
 const REFERENCE = [
-  { c: [10000, 1000, 10000, 1120, 0.05], z: 2.7564146926, p: 0.005843885426, lo: 0.0034689542, hi: 0.0205310458, verdict: "Lean towards shipping B" },
-  { c: [25000, 2500, 25000, 2900, 0.05], z: 5.7634255071, p: 8.242364236e-9, lo: 0.0105606991, hi: 0.0214393009, verdict: "Ship Variant B" },
-  { c: [400, 40, 400, 52, 0.05], z: 1.3298899285, p: 0.1835545403, lo: -0.0141644735, hi: 0.0741644735, verdict: "Inconclusive — keep testing" },
-  { c: [200000, 20000, 200000, 20400, 0.05], z: 2.0988889586, p: 0.0358266904, lo: 0.0001323898, hi: 0.0038676102, verdict: "Significant, but small" },
-  { c: [12000, 1200, 12000, 1080, 0.05], z: -2.6417367202, p: 0.008248214512, lo: -0.0174181465, hi: -0.0025818535, verdict: "Keep Control A" },
-  { c: [1000, 50, 1200, 90, 0.01], z: 2.391907299, p: 0.01676107519, lo: -0.0014336442, hi: 0.0514336442, verdict: "Inconclusive — keep testing" },
-  { c: [5000, 300, 4800, 310, 0.1], z: 0.938809399, p: 0.3478286123, lo: -0.0034522272, hi: 0.0126188939, verdict: "Inconclusive — keep testing" },
+  { c: [10000, 1000, 10000, 1120, 0.05], z: 2.7564146926, p: 0.005843885426, lo: 0.0034689542, hi: 0.0205310458, verdict: "Ship B" },
+  { c: [25000, 2500, 25000, 2900, 0.05], z: 5.7634255071, p: 8.242364236e-9, lo: 0.0105606991, hi: 0.0214393009, verdict: "Ship B" },
+  { c: [400, 40, 400, 52, 0.05], z: 1.3298899285, p: 0.1835545403, lo: -0.0141644735, hi: 0.0741644735, verdict: "No clear winner" },
+  { c: [200000, 20000, 200000, 20400, 0.05], z: 2.0988889586, p: 0.0358266904, lo: 0.0001323898, hi: 0.0038676102, verdict: "Real, but too small to matter" },
+  { c: [12000, 1200, 12000, 1080, 0.05], z: -2.6417367202, p: 0.008248214512, lo: -0.0174181465, hi: -0.0025818535, verdict: "Keep A" },
+  { c: [1000, 50, 1200, 90, 0.01], z: 2.391907299, p: 0.01676107519, lo: -0.0014336442, hi: 0.0514336442, verdict: "No clear winner" },
+  { c: [5000, 300, 4800, 310, 0.1], z: 0.938809399, p: 0.3478286123, lo: -0.0034522272, hi: 0.0126188939, verdict: "No clear winner" },
 ];
 
 test("normal distribution matches Python NormalDist", () => {
@@ -75,19 +75,6 @@ test("sample size matches the classic Fleiss formula values", () => {
   assert.equal(S.sampleSizePerGroup({ baseline: 0.99, mde: 0.02 }), null); // p2 > 1
 });
 
-test("achieved power at the required n equals the target power", () => {
-  close(S.achievedPower({ baseline: 0.1, mde: 0.02, nA: 3841, nB: 3841 }), 0.8000165286163744, 1e-12);
-  close(S.achievedPower({ baseline: 0.1, mde: 0.01, nA: 10000, nB: 10000 }), 0.6356078962785996, 1e-12);
-});
-
-test("sample ratio mismatch detection", () => {
-  assert.equal(S.srmCheck(10000, 10000).mismatch, false);
-  const srm = S.srmCheck(10300, 9700);
-  close(srm.chi2, 18, 1e-12);
-  close(srm.pValue, 2.2090496998639075e-5, 1e-11);
-  assert.equal(srm.mismatch, true);
-});
-
 test("input validation catches every invalid case", () => {
   const ok = { nA: 100, xA: 10, nB: 100, xB: 12, alpha: 0.05, mde: 0.01, power: 0.8 };
   assert.equal(S.validateInputs(ok).valid, true);
@@ -109,19 +96,23 @@ test("input validation catches every invalid case", () => {
   bad({ power: 1 }, "power");
 });
 
-test("warnings: small samples, underpowered tests and SRM", () => {
+test("warnings flag counts too small for the normal approximation", () => {
   const small = { nA: 60, xA: 4, nB: 60, xB: 9, alpha: 0.05, mde: 0.01, power: 0.8 };
-  const w = S.warnings(small, S.twoProportionTest(small));
-  assert.ok(w.some((x) => /fewer than 10 conversions/.test(x.text)));
-  assert.ok(w.some((x) => /Underpowered/.test(x.text)));
-  const srm = { nA: 10300, xA: 1000, nB: 9700, xB: 1000, alpha: 0.05, mde: 0.01, power: 0.8 };
-  assert.ok(S.warnings(srm, S.twoProportionTest(srm)).some((x) => /sample ratio mismatch/.test(x.text)));
+  assert.ok(S.warnings(small).some((x) => /fewer than 10 conversions/.test(x.text)));
+  assert.equal(S.warnings({ nA: 10000, xA: 1000, nB: 10000, xB: 1120 }).length, 0);
 });
 
-test("non-significant results are never described as equivalence", () => {
-  const inp = { nA: 400, xA: 40, nB: 400, xB: 52, alpha: 0.05, mde: 0.01, power: 0.8 };
-  const rec = S.recommend(inp, S.twoProportionTest(inp));
-  assert.match(rec.text, /does not show the variants are equivalent/);
-  const tight = { nA: 200000, xA: 20000, nB: 200000, xB: 20050, alpha: 0.05, mde: 0.01, power: 0.8 };
-  assert.equal(S.recommend(tight, S.twoProportionTest(tight)).verdict, "No meaningful lift detected");
+test("four outcomes; a non-significant result is never called 'the same'", () => {
+  const run = (nA, xA, nB, xB) => { const inp = { nA, xA, nB, xB, alpha: 0.05, mde: 0.01, power: 0.8 }; return S.recommend(inp, S.twoProportionTest(inp)); };
+  assert.deepEqual(Object.values(S.VERDICTS), ["Ship B", "Keep A", "Real, but too small to matter", "No clear winner"]);
+  const ship = run(10000, 1000, 10000, 1120);
+  assert.equal(ship.verdict, "Ship B");
+  assert.match(ship.text, /could be as low as \+0\.35 pp/); // CI dips below the threshold: ship, but monitor
+  const small = run(400, 40, 400, 52);
+  assert.equal(small.verdict, "No clear winner");
+  assert.match(small.text, /doesn't mean A and B are the same/);
+  assert.match(small.text, /14,751 visitors per group/);
+  const big = run(200000, 20000, 200000, 20050); // plenty of data, tiny effect
+  assert.equal(big.verdict, "No clear winner");
+  assert.match(big.text, /rules out a lift of \+1\.00 pp or more/);
 });
