@@ -17,7 +17,7 @@ test("unfiltered KPIs equal the pandas reference", () => {
   assert.ok(Math.abs(k.onTimeRate - REF.on_time_rate) < 1e-6);
   assert.ok(Math.abs(k.lateRate - REF.late_rate) < 1e-6);
   assert.ok(Math.abs(k.avgFulfillment - REF.avg_fulfillment_days) < 1e-6);
-  assert.deepEqual(k.risk, REF.inventory_risk_counts);
+  assert.equal(k.lowStock, REF.low_stock_orders);
   assert.equal(k.backordered, REF.status_counts.Backordered);
   assert.equal(k.inTransit, REF.status_counts["In Transit"]);
   assert.equal(k.cancelled, REF.status_counts.Cancelled);
@@ -68,10 +68,18 @@ test("insights are derived from data and change with the filter", () => {
   assert.notEqual(a, b);
 });
 
-test("CSV export reproduces the source CSV row-for-row (+ derived risk column)", () => {
+test("CSV export reproduces the source CSV row-for-row (+ derived low_stock column)", () => {
   const src = readFileSync(new URL("data/supply_chain_orders.csv", root), "utf8").trimEnd().split("\n");
   const out = M.toCSV(D, ALL).trimEnd().split("\n");
   assert.equal(out.length, src.length);
-  assert.equal(out[0], src[0] + ",inventory_risk");
+  assert.equal(out[0], src[0] + ",low_stock");
   for (let i = 1; i < src.length; i++) assert.ok(out[i].startsWith(src[i] + ","), `row ${i}`);
+});
+
+test("low-stock impact: groups partition the orders and late shares sum to 100%", () => {
+  const [low, ok] = M.stockImpact(D, ALL);
+  assert.equal(low.orders + ok.orders, D.n);
+  assert.equal(low.orders, REF.low_stock_orders);
+  assert.ok(Math.abs(low.shareOfLate + ok.shareOfLate - 1) < 1e-12);
+  assert.ok(low.lateRate > 2 * ok.lateRate); // the headline finding
 });

@@ -75,7 +75,7 @@ function renderKpis(k) {
   set("otd", fmt.pct(k.onTimeRate));
   set("late", fmt.pct(k.lateRate));
   set("fulfil", k.avgFulfillment == null ? "—" : k.avgFulfillment.toFixed(1) + " days");
-  set("risk", fmt.pct(k.atRiskRate));
+  set("risk", fmt.pct(k.lowStockRate));
 }
 
 /** "Nov ’24" for the first bar and each January, otherwise "Feb". */
@@ -148,7 +148,7 @@ function ensureCharts() {
 
   charts.risk = track(new Chart($("#c-risk"), {
     type: "bar",
-    data: { labels: ["Critical", "Low", "Healthy"], datasets: [{ label: "Late rate", data: [], backgroundColor: [p.bad, p.warn, p.good], maxBarThickness: 48, borderRadius: 4 }] },
+    data: { labels: ["Low stock", "Stock OK"], datasets: [{ label: "Late rate", data: [], backgroundColor: [p.warn, p.good], maxBarThickness: 56, borderRadius: 4 }] },
     plugins: [barLabels],
     options: {
       layout: { padding: { top: 18 } },
@@ -157,29 +157,11 @@ function ensureCharts() {
         barLabels: { format: (v) => fmt.pct(v) },
         tooltip: { callbacks: { label: (c) => {
           const r = charts.risk.$rows[c.dataIndex];
-          return [` Late ${fmt.pct(r.lateRate)}`, ` ${fmt.int(r.orders)} orders (${fmt.int(r.delivered)} delivered)`];
+          return [` Late ${fmt.pct(r.lateRate)}`, ` ${fmt.int(r.orders)} orders`, ` ${fmt.pct(r.shareOfLate, 0)} of all late deliveries`];
         } } },
       },
     },
-  }), (c, p) => { c.data.datasets[0].backgroundColor = [p.bad, p.warn, p.good]; });
-
-  charts.cat = track(new Chart($("#c-cat"), {
-    type: "bar",
-    data: { labels: [], datasets: [{ label: "Late rate", data: [], backgroundColor: p.s1, maxBarThickness: 16, borderRadius: 4 }] },
-    plugins: [barLabels],
-    options: {
-      indexAxis: "y",
-      layout: { padding: { right: 44 } },
-      scales: axes({ horizontal: true, yFormat: (v) => Math.round(v * 100) + "%" }),
-      plugins: {
-        barLabels: { format: (v) => fmt.pct(v) },
-        tooltip: { callbacks: { label: (c) => {
-          const r = charts.cat.$rows[c.dataIndex];
-          return [` Late ${fmt.pct(r.lateRate)}`, ` ${fmt.int(r.delivered)} delivered`, r.avgDaysLate ? ` ${r.avgDaysLate.toFixed(1)} days late on average` : ""];
-        } } },
-      },
-    },
-  }), (c, p) => { c.data.datasets[0].backgroundColor = p.s1; });
+  }), (c, p) => { c.data.datasets[0].backgroundColor = [p.warn, p.good]; });
 }
 
 function renderCharts(idx) {
@@ -210,20 +192,12 @@ function renderCharts(idx) {
   charts.wh.data.datasets[0].backgroundColor = wh.map((w) => (!sel || w.name === sel ? p.s1 : alpha(p.s1, 0.35)));
   charts.wh.update();
 
-  const ri = M.riskImpact(D, idx);
-  charts.risk.$rows = ri;
-  charts.risk.data.datasets[0].data = ri.map((r) => r.lateRate);
+  const si = M.stockImpact(D, idx);
+  charts.risk.$rows = si;
+  charts.risk.data.datasets[0].data = si.map((r) => r.lateRate);
   charts.risk.update();
-  $("#risk-legend").innerHTML = ri.map((r) => {
-    const cls = r.tier === "Critical" ? "bad" : r.tier === "Low" ? "warn" : "good";
-    return `<li><span class="status status--${cls}">${r.tier}</span>&nbsp;${fmt.int(r.orders)} orders</li>`;
-  }).join("");
-
-  const cats = M.groupBy(D, idx, "category", "product_category").filter((c) => c.delivered > 0).sort((a, b) => b.lateRate - a.lateRate);
-  charts.cat.$rows = cats;
-  charts.cat.data.labels = cats.map((c) => c.name);
-  charts.cat.data.datasets[0].data = cats.map((c) => c.lateRate);
-  charts.cat.update();
+  $("#risk-legend").innerHTML = si.map((r, j) =>
+    `<li><span class="status status--${j === 0 ? "warn" : "good"}">${r.group}</span>&nbsp;${fmt.int(r.orders)} orders · ${fmt.pct(r.shareOfLate, 0)} of late deliveries</li>`).join("");
 }
 
 function renderSuppliers(idx) {
@@ -261,14 +235,13 @@ function renderRows(idx) {
     ? `Most recent ${n} of ${fmt.int(idx.length)} orders in the current filter. Use Export CSV for all rows.`
     : "No orders match the current filters.";
   const st = { Delivered: "good", "In Transit": "warn", Backordered: "bad", Cancelled: "bad" };
-  const rk = { Critical: "bad", Low: "warn", Healthy: "good" };
   $("#t-rows tbody").innerHTML = out.map((r) => {
     const late = r.actual_delivery_date && r.actual_delivery_date > r.promised_delivery_date;
     return `<tr><td class="mono">${r.order_id}</td><td>${r.order_date}</td><td>${escapeHTML(r.warehouse)}</td><td>${escapeHTML(r.supplier)}</td>
     <td>${escapeHTML(r.product_category)}</td><td class="num">${fmt.int(r.quantity)}</td><td class="num">$${Number(r.order_value).toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
     <td>${r.promised_delivery_date}</td><td>${r.actual_delivery_date || "—"}${late ? ' <span class="status status--bad">late</span>' : ""}</td>
     <td><span class="status status--${st[r.fulfillment_status]}">${r.fulfillment_status}</span></td>
-    <td><span class="status status--${rk[r.inventory_risk]}">${r.inventory_risk}</span></td></tr>`;
+    <td>${r.low_stock === "yes" ? '<span class="status status--warn">Low</span>' : '<span class="status status--good">OK</span>'}</td></tr>`;
   }).join("");
 }
 

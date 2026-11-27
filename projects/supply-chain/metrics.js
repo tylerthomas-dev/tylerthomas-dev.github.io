@@ -10,7 +10,7 @@
  *   on-time rate        Delivered with actual <= promised / Delivered
  *   late rate           Delivered with actual >  promised / Delivered
  *   avg fulfillment days mean(actual - order_date) over Delivered
- *   inventory risk      Critical: inventory < quantity; Low: inventory < reorder point
+ *   low stock           order placed while inventory_level < reorder_point (yes/no)
  */
 
 const DAY_MS = 86_400_000;
@@ -87,8 +87,8 @@ export function filterIndices(d, f = {}) {
   return out.subarray(0, k);
 }
 
-export const riskTier = (d, i) =>
-  d.inventory[i] < d.quantity[i] ? "Critical" : d.inventory[i] < d.reorder[i] ? "Low" : "Healthy";
+/** Low stock = the order was placed while on-hand stock was below the reorder point. */
+export const isLowStock = (d, i) => d.inventory[i] < d.reorder[i];
 
 /** Accumulator for one group of orders. */
 function acc() {
@@ -120,11 +120,10 @@ function finish(a) {
 
 export function computeKpis(d, idx) {
   const a = acc();
-  const risk = { Critical: 0, Low: 0, Healthy: 0 };
-  let backordered = 0, inTransit = 0;
+  let backordered = 0, inTransit = 0, lowStock = 0;
   for (const i of idx) {
     add(a, d, i);
-    risk[riskTier(d, i)]++;
+    if (isLowStock(d, i)) lowStock++;
     if (d.status[i] === d.BACKORDERED) backordered++;
     else if (d.status[i] === d.IN_TRANSIT) inTransit++;
   }
@@ -133,8 +132,8 @@ export function computeKpis(d, idx) {
     ...k,
     backordered,
     inTransit,
-    risk,
-    atRiskRate: idx.length ? (risk.Critical + risk.Low) / idx.length : null,
+    lowStock,
+    lowStockRate: idx.length ? lowStock / idx.length : null,
   };
 }
 
@@ -171,10 +170,16 @@ export function monthlySeries(d, idx) {
   return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([month, a]) => ({ month, ...finish(a) }));
 }
 
-export function riskImpact(d, idx) {
-  const tiers = { Critical: acc(), Low: acc(), Healthy: acc() };
-  for (const i of idx) add(tiers[riskTier(d, i)], d, i);
-  return Object.entries(tiers).map(([tier, a]) => ({ tier, ...finish(a) }));
+/** Delivery performance for low-stock vs. normal-stock orders, plus each group's share of late orders. */
+export function stockImpact(d, idx) {
+  const low = acc(), ok = acc();
+  for (const i of idx) add(isLowStock(d, i) ? low : ok, d, i);
+  const L = finish(low), O = finish(ok);
+  const totalLate = L.late + O.late;
+  return [
+    { group: "Low stock", ...L, shareOfLate: totalLate ? L.late / totalLate : null },
+    { group: "Stock OK", ...O, shareOfLate: totalLate ? O.late / totalLate : null },
+  ];
 }
 
 /* ------------------------------------------------------------------ */
@@ -182,10 +187,6 @@ export function riskImpact(d, idx) {
 /* ------------------------------------------------------------------ */
 const pct = (v, dp = 1) => (v * 100).toFixed(dp) + "%";
 const pts = (v) => (Math.abs(v) * 100).toFixed(1) + " pts";
-const monthLabel = (m) => {
-  const [y, mo] = m.split("-").map(Number);
-  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-};
 
 export function insights(d, idx) {
   const out = [];
@@ -218,59 +219,14 @@ export function insights(d, idx) {
     });
   }
 
-  // 3. Inventory risk → lateness
-  const ri = Object.fromEntries(riskImpact(d, idx).map((r) => [r.tier, r]));
-  if (ri.Critical.delivered >= 20 && ri.Healthy.delivered >= 50) {
-    const ratio = ri.Critical.lateRate / ri.Healthy.lateRate;
+  // 3. Low stock → lateness
+  const [low, ok] = stockImpact(d, idx);
+  if (low.delivered >= 30 && ok.delivered >= 30) {
+    const ratio = low.lateRate / ok.lateRate;
     out.push({
-      level: ratio > 2 ? "bad" : "warn",
-      title: "Stock-outs drive late deliveries",
-      text: `Orders placed when on-hand stock was below the order quantity were late ${pct(ri.Critical.lateRate)} of the time, ${ratio.toFixed(1)}× the ${pct(ri.Healthy.lateRate)} rate when stock was healthy. ${pct(k.atRiskRate)} of orders arrived with stock below the reorder point.`,
-    });
-  }
-
-  // 4. Volume trend: latest month MoM and same period last year
-  const ms = monthlySeries(d, idx);
-  if (ms.length >= 2) {
-    const last = ms[ms.length - 1], prev = ms[ms.length - 2];
-    const peak = ms.reduce((a, b) => (b.orders > a.orders ? b : a));
-    const mom = (last.orders - prev.orders) / prev.orders;
-    let yoy = "";
-    if (ms.length >= 15) {
-      const recent = ms.slice(-3).reduce((s, m) => s + m.orders, 0);
-      const prior = ms.slice(-15, -12).reduce((s, m) => s + m.orders, 0);
-      if (prior > 0) yoy = ` The last three months are ${(recent - prior) / prior >= 0 ? "up" : "down"} ${pct(Math.abs((recent - prior) / prior))} on the same period a year earlier.`;
-    }
-    out.push({
-      level: "info",
-      title: "Demand trend",
-      text: `${monthLabel(last.month)} volume was ${last.orders.toLocaleString()} orders (${mom >= 0 ? "+" : "−"}${pct(Math.abs(mom))} month over month); the peak month was ${monthLabel(peak.month)} with ${peak.orders.toLocaleString()}.${yoy}`,
-    });
-  }
-
-  // 5. Category with highest late rate
-  const cats = groupBy(d, idx, "category", "product_category").filter((g) => g.delivered >= 50)
-    .sort((a, b) => b.lateRate - a.lateRate);
-  if (cats.length >= 2) {
-    const c = cats[0];
-    out.push({
-      level: c.lateRate > k.lateRate * 1.2 ? "warn" : "info",
-      title: "Category hotspot",
-      text: `${c.name} has the highest late rate at ${pct(c.lateRate)} (overall ${pct(k.lateRate)}); when late, these orders arrive ${c.avgDaysLate.toFixed(1)} days past the promise on average.`,
-    });
-  }
-
-  // 6. Seasonality: on-time rate in peak months vs the rest
-  const peakSet = new Set(["09", "10", "11"]);
-  const pk = acc(), off = acc();
-  for (const i of idx) add(peakSet.has(monthKey(d.base, d.orderDate[i]).slice(5)) ? pk : off, d, i);
-  const P = finish(pk), O = finish(off);
-  if (P.delivered >= 50 && O.delivered >= 50) {
-    const diff = O.onTimeRate - P.onTimeRate;
-    out.push({
-      level: diff > 0.02 ? "warn" : "info",
-      title: "Peak-season pressure",
-      text: `On-time delivery in Sep–Nov is ${pct(P.onTimeRate)} versus ${pct(O.onTimeRate)} in other months (${diff >= 0 ? "−" : "+"}${pts(diff)}), suggesting capacity or replenishment strain during the build season.`,
+      level: ratio > 1.5 ? "bad" : "info",
+      title: "Low stock drives late deliveries",
+      text: `${pct(k.lowStockRate)} of orders were placed while stock was below the reorder point. They were late ${pct(low.lateRate)} of the time versus ${pct(ok.lateRate)} (${ratio.toFixed(1)}×), and account for ${pct(low.shareOfLate, 0)} of all late deliveries.`,
     });
   }
   return out;
@@ -282,7 +238,7 @@ export function insights(d, idx) {
 export const CSV_COLUMNS = [
   "order_id", "order_date", "region", "warehouse", "supplier", "product_category", "quantity", "unit_price",
   "order_value", "promised_delivery_date", "actual_delivery_date", "fulfillment_status", "inventory_level",
-  "reorder_point", "inventory_risk",
+  "reorder_point", "low_stock",
 ];
 const q = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
@@ -302,7 +258,7 @@ export function rowObject(d, i) {
     fulfillment_status: d.dicts.fulfillment_status[d.status[i]],
     inventory_level: d.inventory[i],
     reorder_point: d.reorder[i],
-    inventory_risk: riskTier(d, i),
+    low_stock: isLowStock(d, i) ? "yes" : "no",
   };
 }
 

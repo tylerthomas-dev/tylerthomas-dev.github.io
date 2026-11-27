@@ -199,18 +199,16 @@ def generate(seed: int = 42, n_rows: int = 10_000) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # KPI definitions (identical in SQL, Python and JavaScript — see README)
 # ---------------------------------------------------------------------------
-def inventory_risk(df: pd.DataFrame) -> pd.Series:
-    return np.select(
-        [df["inventory_level"] < df["quantity"], df["inventory_level"] < df["reorder_point"]],
-        ["Critical", "Low"], default="Healthy",
-    )
+def low_stock(df: pd.DataFrame) -> pd.Series:
+    """Order placed while on-hand stock was below the category reorder point."""
+    return df["inventory_level"] < df["reorder_point"]
 
 
 def compute_kpis(df: pd.DataFrame) -> dict:
     delivered = df[df["fulfillment_status"] == "Delivered"]
     on_time = (delivered["actual_delivery_date"] <= delivered["promised_delivery_date"])
     fulfil_days = (delivered["actual_delivery_date"] - delivered["order_date"]).dt.days
-    risk = pd.Series(inventory_risk(df), index=df.index)
+    low = low_stock(df)
     by_supplier = (
         delivered.assign(on_time=on_time.values)
         .groupby("supplier")["on_time"].agg(["count", "mean"]).sort_values("mean", ascending=False)
@@ -223,7 +221,7 @@ def compute_kpis(df: pd.DataFrame) -> dict:
         "late_rate": round(float(1 - on_time.mean()), 6),
         "avg_fulfillment_days": round(float(fulfil_days.mean()), 6),
         "status_counts": {s: int((df["fulfillment_status"] == s).sum()) for s in STATUSES},
-        "inventory_risk_counts": {k: int((risk == k).sum()) for k in ("Critical", "Low", "Healthy")},
+        "low_stock_orders": int(low.sum()),
         "supplier_ranking": [
             {"supplier": s, "delivered": int(r["count"]), "on_time_rate": round(float(r["mean"]), 6)}
             for s, r in by_supplier.iterrows()

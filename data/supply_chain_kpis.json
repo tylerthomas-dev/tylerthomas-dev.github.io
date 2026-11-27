@@ -11,11 +11,7 @@
     "Backordered": 4,
     "Cancelled": 215
   },
-  "inventory_risk_counts": {
-    "Critical": 290,
-    "Low": 1997,
-    "Healthy": 7713
-  },
+  "low_stock_orders": 2280,
   "supplier_ranking": [
     {
       "supplier": "Keystone Fasteners",

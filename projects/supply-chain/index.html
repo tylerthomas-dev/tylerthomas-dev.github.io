@@ -49,7 +49,7 @@
         <span class="badge badge--accent">Python · SQL · JavaScript</span>
       </div>
       <h1>Supply Chain Intelligence Dashboard</h1>
-      <p class="p-header__lede">Help an operations manager see where fulfillment is breaking down, which suppliers are slipping and where inventory risk is building. Every KPI, chart and insight below is recalculated from 10,000 raw order rows each time you change a filter.</p>
+      <p class="p-header__lede">Why are orders late? The dashboard answers that for an operations manager: which suppliers and warehouses fall behind, and how much low stock is to blame. Every number recalculates from 10,000 raw orders when you change a filter.</p>
       <div class="p-header__actions">
         <a class="btn btn--sm" href="https://github.com/tylerthomas-dev/tylerthomas-dev.github.io/tree/main/projects/supply-chain"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-github"/></svg>Source code</a>
         <a class="btn btn--sm btn--ghost" href="https://github.com/tylerthomas-dev/tylerthomas-dev.github.io/blob/main/projects/supply-chain/README.md"><svg aria-hidden="true"><use href="../../assets/images/icons/sprite.svg#i-file-text"/></svg>Methodology</a>
@@ -86,7 +86,7 @@
         <div class="kpi"><div class="kpi__label">On-time delivery</div><div class="kpi__value" data-kpi="otd">—</div><div class="kpi__def">Delivered ≤ promised date</div></div>
         <div class="kpi"><div class="kpi__label">Late shipment rate</div><div class="kpi__value" data-kpi="late">—</div><div class="kpi__def">Delivered after promised date</div></div>
         <div class="kpi"><div class="kpi__label">Avg fulfillment time</div><div class="kpi__value" data-kpi="fulfil">—</div><div class="kpi__def">Order → delivery, delivered only</div></div>
-        <div class="kpi"><div class="kpi__label">Inventory at risk</div><div class="kpi__value" data-kpi="risk">—</div><div class="kpi__def">Orders placed below reorder point</div></div>
+        <div class="kpi"><div class="kpi__label">Low-stock orders</div><div class="kpi__value" data-kpi="risk">—</div><div class="kpi__def">Placed below the reorder point</div></div>
       </div>
     </section>
 
@@ -97,8 +97,9 @@
           <div class="chart-box h-260"><canvas id="c-monthly" role="img" aria-label="Bar chart of orders per month"></canvas></div>
         </div>
         <div class="panel">
-          <div class="panel__head"><div><h3 class="panel__title">On-time delivery trend</h3><p class="panel__sub">Share of delivered orders on or before promise date</p></div></div>
-          <div class="chart-box h-240"><canvas id="c-otd" role="img" aria-label="Line chart of monthly on-time delivery rate"></canvas></div>
+          <div class="panel__head"><div><h3 class="panel__title">Low stock vs. late delivery</h3><p class="panel__sub">Late rate for orders placed below the reorder point vs. the rest</p></div></div>
+          <div class="chart-box h-240"><canvas id="c-risk" role="img" aria-label="Bar chart of late rate for low-stock and normal-stock orders"></canvas></div>
+          <ul class="legend mt-10" id="risk-legend"></ul>
         </div>
         <div class="panel">
           <div class="panel__head"><div><h3 class="panel__title">Warehouse performance</h3><p class="panel__sub">On-time rate by distribution centre · click a bar to filter</p></div></div>
@@ -115,14 +116,9 @@
             <tbody></tbody>
           </table></div>
         </div>
-        <div class="panel">
-          <div class="panel__head"><div><h3 class="panel__title">Inventory risk vs. late delivery</h3><p class="panel__sub">Late rate by stock position when the order was placed</p></div></div>
-          <div class="chart-box h-220"><canvas id="c-risk" role="img" aria-label="Bar chart of late rate by inventory risk tier"></canvas></div>
-          <ul class="legend mt-10" id="risk-legend"></ul>
-        </div>
-        <div class="panel">
-          <div class="panel__head"><div><h3 class="panel__title">Late rate by product category</h3><p class="panel__sub">Delivered orders arriving after promise</p></div></div>
-          <div class="chart-box h-250"><canvas id="c-cat" role="img" aria-label="Horizontal bar chart of late rate by product category"></canvas></div>
+        <div class="panel span-2">
+          <div class="panel__head"><div><h3 class="panel__title">On-time delivery trend</h3><p class="panel__sub">Share of delivered orders on or before promise date</p></div></div>
+          <div class="chart-box h-240"><canvas id="c-otd" role="img" aria-label="Line chart of monthly on-time delivery rate"></canvas></div>
         </div>
       </div>
     </section>
@@ -162,7 +158,7 @@
         <div><dt>On-time delivery rate</dt><dd>Delivered orders with <code>actual_delivery_date ≤ promised_delivery_date</code> ÷ delivered orders. Open and cancelled orders are excluded from the denominator.</dd></div>
         <div><dt>Late shipment rate</dt><dd>Delivered orders with <code>actual &gt; promised</code> ÷ delivered orders (= 1 − on-time rate).</dd></div>
         <div><dt>Average fulfillment time</dt><dd>Mean of <code>actual_delivery_date − order_date</code> in days, delivered orders only.</dd></div>
-        <div><dt>Inventory risk</dt><dd><b>Critical</b>: on-hand stock below the order quantity. <b>Low</b>: below the category reorder point. Otherwise <b>Healthy</b>. "At risk" = Critical + Low.</dd></div>
+        <div><dt>Low stock</dt><dd>The order was placed while on-hand stock was below the category's reorder point, the level at which the warehouse should already have reordered.</dd></div>
         <div><dt>Supplier ranking</dt><dd>On-time rate descending (<code>RANK()</code> semantics, ties broken by faster fulfillment). Suppliers with fewer than 30 deliveries in the filter are not ranked.</dd></div>
         <div><dt>Limitations</dt><dd>Synthetic data with embedded patterns; no freight cost, carrier, SKU-level or forecast data. Order dates use the order's calendar date; no time zones.</dd></div>
       </dl>

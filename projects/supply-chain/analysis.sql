@@ -14,8 +14,7 @@
 --   late rate      = 1 - on-time rate (delivered orders only)
 --   fulfillment days = actual_delivery_date - order_date (delivered orders only)
 --   order value    = SUM(order_value) excluding cancelled orders
---   inventory risk = Critical if inventory_level < quantity,
---                    Low if inventory_level < reorder_point, else Healthy
+--   low stock      = inventory_level < reorder_point when the order was placed
 --
 -- Each query is preceded by a "-- name:" marker so run_analysis.py can execute
 -- and report it individually.
@@ -112,105 +111,25 @@ FROM monthly
 ORDER BY month;
 
 
--- name: warehouse_comparison
--- Warehouse performance with a within-region rank (PARTITION BY).
-WITH wh AS (
+-- name: low_stock_impact
+-- The headline finding: are orders placed below the reorder point late more often,
+-- and what share of all late deliveries do they cause? (JOIN + CASE + window share)
+WITH flagged AS (
     SELECT
-        w.region,
-        w.warehouse_name,
-        COUNT(*)                                                             AS orders,
-        SUM(CASE WHEN o.fulfillment_status = 'Delivered' THEN 1 ELSE 0 END)  AS delivered,
-        AVG(CASE WHEN o.fulfillment_status = 'Delivered'
-                 THEN CASE WHEN o.actual_delivery_date <= o.promised_delivery_date THEN 1.0 ELSE 0.0 END
-            END)                                                             AS on_time_rate,
-        AVG(CASE WHEN o.fulfillment_status = 'Delivered'
-                 THEN julianday(o.actual_delivery_date) - julianday(o.order_date) END) AS avg_fulfillment_days
-    FROM orders o
-    JOIN warehouses w ON w.warehouse_id = o.warehouse_id
-    GROUP BY w.region, w.warehouse_name
-)
-SELECT
-    region,
-    warehouse_name,
-    orders,
-    ROUND(on_time_rate, 4)                                                   AS on_time_rate,
-    ROUND(avg_fulfillment_days, 2)                                           AS avg_fulfillment_days,
-    RANK() OVER (PARTITION BY region ORDER BY on_time_rate DESC)             AS rank_in_region,
-    RANK() OVER (ORDER BY on_time_rate DESC)                                 AS network_rank
-FROM wh
-ORDER BY network_rank;
-
-
--- name: inventory_risk_impact
--- Does low stock at order time predict late delivery? CASE-based risk tiers.
-WITH tiered AS (
-    SELECT
-        o.*,
-        CASE
-            WHEN o.inventory_level < o.quantity        THEN 'Critical'
-            WHEN o.inventory_level < c.reorder_point   THEN 'Low'
-            ELSE 'Healthy'
-        END AS risk_tier
+        CASE WHEN o.inventory_level < c.reorder_point THEN 'Low stock' ELSE 'Stock OK' END AS stock_position,
+        o.fulfillment_status,
+        CASE WHEN o.actual_delivery_date > o.promised_delivery_date THEN 1 ELSE 0 END    AS is_late
     FROM orders o
     JOIN product_categories c ON c.category_id = o.category_id
 )
 SELECT
-    risk_tier,
-    COUNT(*)                                                                 AS orders,
-    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)                      AS pct_of_orders,
-    ROUND(AVG(CASE WHEN fulfillment_status = 'Delivered'
-                   THEN CASE WHEN actual_delivery_date > promised_delivery_date THEN 1.0 ELSE 0.0 END
-              END), 4)                                                       AS late_rate,
-    ROUND(AVG(CASE WHEN fulfillment_status = 'Cancelled' THEN 1.0 ELSE 0.0 END), 4) AS cancel_rate
-FROM tiered
-GROUP BY risk_tier
-ORDER BY CASE risk_tier WHEN 'Critical' THEN 1 WHEN 'Low' THEN 2 ELSE 3 END;
-
-
--- name: inventory_hotspots
--- Warehouse × category combinations with the most at-risk orders in the last 90 days of data.
-WITH bounds AS (SELECT date(MAX(order_date), '-90 days') AS since FROM orders),
-recent AS (
-    SELECT w.warehouse_name, c.category_name,
-           CASE WHEN o.inventory_level < c.reorder_point THEN 1 ELSE 0 END AS at_risk
-    FROM orders o
-    JOIN warehouses w         ON w.warehouse_id = o.warehouse_id
-    JOIN product_categories c ON c.category_id  = o.category_id
-    CROSS JOIN bounds b
-    WHERE o.order_date >= b.since
-)
-SELECT warehouse_name, category_name,
-       COUNT(*)                      AS orders,
-       SUM(at_risk)                  AS at_risk_orders,
-       ROUND(1.0 * SUM(at_risk) / COUNT(*), 4) AS at_risk_share
-FROM recent
-GROUP BY warehouse_name, category_name
-HAVING COUNT(*) >= 10
-ORDER BY at_risk_share DESC, at_risk_orders DESC
-LIMIT 10;
-
-
--- name: supplier_rolling_otd
--- Rolling 3-month on-time rate per supplier (window frame over monthly aggregates),
--- latest month only — highlights suppliers whose recent performance is drifting.
-WITH sm AS (
-    SELECT s.supplier_name,
-           strftime('%Y-%m', o.order_date) AS month,
-           SUM(CASE WHEN o.actual_delivery_date <= o.promised_delivery_date THEN 1 ELSE 0 END) AS on_time,
-           COUNT(*) AS delivered
-    FROM orders o
-    JOIN suppliers s ON s.supplier_id = o.supplier_id
-    WHERE o.fulfillment_status = 'Delivered'
-    GROUP BY s.supplier_name, month
-),
-rolling AS (
-    SELECT supplier_name, month,
-           1.0 * SUM(on_time)   OVER w / SUM(delivered) OVER w AS otd_3m,
-           ROW_NUMBER() OVER (PARTITION BY supplier_name ORDER BY month DESC) AS rn
-    FROM sm
-    WINDOW w AS (PARTITION BY supplier_name ORDER BY month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
-)
-SELECT supplier_name, month AS latest_month, ROUND(otd_3m, 4) AS rolling_3m_on_time_rate
-FROM rolling
-WHERE rn = 1
-ORDER BY rolling_3m_on_time_rate;
+    stock_position,
+    COUNT(*)                                                                    AS orders,
+    ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)                         AS pct_of_orders,
+    ROUND(AVG(CASE WHEN fulfillment_status = 'Delivered' THEN is_late END), 4)  AS late_rate,
+    ROUND(100.0 * SUM(CASE WHEN fulfillment_status = 'Delivered' THEN is_late ELSE 0 END)
+          / SUM(SUM(CASE WHEN fulfillment_status = 'Delivered' THEN is_late ELSE 0 END)) OVER (), 1)
+                                                                                AS pct_of_late_orders
+FROM flagged
+GROUP BY stock_position
+ORDER BY stock_position;

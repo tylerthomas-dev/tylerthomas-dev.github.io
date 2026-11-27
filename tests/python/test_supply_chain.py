@@ -85,13 +85,21 @@ def test_sql_month_over_month_matches_pandas(results):
 
 
 def test_every_query_returns_rows(results):
-    assert set(results) == {"kpi_summary", "supplier_ranking", "monthly_trend_mom", "warehouse_comparison",
-                            "inventory_risk_impact", "inventory_hotspots", "supplier_rolling_otd"}
+    assert set(results) == {"kpi_summary", "supplier_ranking", "monthly_trend_mom", "low_stock_impact"}
     for name, frame in results.items():
         assert len(frame) > 0, name
 
 
-def test_inventory_risk_tiers_partition_orders(results):
-    tiers = results["inventory_risk_impact"]
-    assert tiers["orders"].sum() == 10_000
-    assert tiers["pct_of_orders"].sum() == pytest.approx(100, abs=0.2)
+def test_low_stock_finding_matches_pandas(results):
+    """The headline finding, computed independently in pandas, must match the SQL."""
+    csv = pd.read_csv(DATA / "supply_chain_orders.csv")
+    csv["low"] = csv["inventory_level"] < csv["reorder_point"]
+    d = csv[csv["fulfillment_status"] == "Delivered"].copy()
+    d["late"] = d["actual_delivery_date"] > d["promised_delivery_date"]
+    sql = results["low_stock_impact"].set_index("stock_position")
+    assert sql.at["Low stock", "orders"] == int(csv["low"].sum())
+    assert sql["orders"].sum() == 10_000
+    assert sql.at["Low stock", "late_rate"] == pytest.approx(d.loc[d["low"], "late"].mean(), abs=1e-4)
+    assert sql.at["Stock OK", "late_rate"] == pytest.approx(d.loc[~d["low"], "late"].mean(), abs=1e-4)
+    assert sql.at["Low stock", "pct_of_late_orders"] == pytest.approx(100 * d.loc[d["late"], "low"].mean(), abs=0.1)
+    assert sql["pct_of_late_orders"].sum() == pytest.approx(100, abs=0.2)
