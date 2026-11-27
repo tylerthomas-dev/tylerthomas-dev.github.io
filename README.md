@@ -108,19 +108,19 @@ What the tests guarantee:
 - **Data integrity.** The committed dataset is exactly what the generator produces. Business rules hold on every row. SQL results match independent pandas logic.
 - **Edge cases.** Empty files, missing columns, duplicates and key conflicts, invalid emails, negative quantities, ambiguous and impossible dates, degenerate A/B inputs.
 
-## Measured quality (live site, 2026-11-26)
+## Measured quality (live site, 2026-11-27)
 
 Lighthouse 12.2 (mobile profile, simulated throttling) against https://tylerthomas-dev.github.io:
 
 | Page | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Home | 100 | 100 | 100 | 100 | 1.5 s | 0 ms | 0 |
-| Supply chain dashboard | 93 | 100 | 100 | 100 | 2.3 s | 280 ms | 0 |
-| Data quality engine | 100 | 100 | 100 | 100 | 1.7 s | 10 ms | 0 |
-| A/B testing lab | 100 | 100 | 100 | 100 | 1.7 s | 60 ms | 0 |
+| Supply chain dashboard | 96 | 100 | 100 | 100 | 2.4 s | 130 ms | 0 |
+| Data quality engine | 100 | 100 | 100 | 100 | 1.4 s | 90 ms | 0 |
+| A/B testing lab | 100 | 100 | 100 | 100 | 1.7 s | 40 ms | 0 |
 | Résumé | 100 | 100 | 100 | 100 | 1.2 s | 0 ms | 0 |
 
-Also checked: axe-core 4.9 reports 0 WCAG 2.1 AA violations on every page in both themes; a 58-step
+Also checked: axe-core 4.9 reports 0 WCAG 2.1 AA violations on every page in both themes; a 55-step
 Playwright suite (filters, exports, uploads, presets, validation, keyboard, mobile menu, reduced motion,
 no-JS fallback) passes against the live site with no console errors; no horizontal overflow at 390 px.
 The dashboard's remaining blocking time is chart construction over 10,000 rows.
