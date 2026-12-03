@@ -1,15 +1,15 @@
-# Tyler Thomas · Business Systems Analyst
+# Tyler Thomas · Web Developer | Business Systems Analyst
 
 **Portfolio:** https://tylerthomas-dev.github.io  ·  **Résumé:** [HTML](https://tylerthomas-dev.github.io/resume.html) / [PDF](assets/resume/Tyler-Thomas-Resume.pdf)
 **Contact:** [tylerdonthomas@gmail.com](mailto:tylerdonthomas@gmail.com)  ·  [LinkedIn](https://www.linkedin.com/in/tylerthomas416/)
 
-I'm a systems analyst in the Greater Toronto Area with 4+ years across the manufacturing supply chain.
-At Husky Technologies I build ETL pipelines, workflow automation and Power BI reporting on Baan (Infor LN)
-and SAP BusinessObjects data. That work has produced 25+ automated tools and reports, cut data-entry
-errors by 97.3%, and saved up to 3 hours of manual work a day.
+I'm a web developer and business systems analyst in the Greater Toronto Area. I build full-stack apps in
+TypeScript, React, Next.js and PostgreSQL, and I bring 4+ years in manufacturing supply chain, ERP systems
+and process automation. At Husky Technologies I've built 25+ tools and ETL pipelines on Baan (Infor LN)
+and SAP BusinessObjects data, saving up to 3 hours a day and cutting data-entry errors by 97.3%.
 
-This repository is my portfolio site plus three working analytics projects, each with source, SQL, tests
-and documentation.
+This repository is my portfolio site and three in-browser analytics demos. My two full-stack apps live in
+their own repositories.
 
 ![Portfolio home page](assets/images/screenshots/home.png)
 
@@ -17,13 +17,22 @@ and documentation.
 
 ## Projects
 
-All three are independent demonstrations on **synthetic data**. No employer data, systems or code are used.
+### Full-stack web apps
+
+| | Project | Business problem | Highlights |
+|---|---|---|---|
+| 01 | **[ServiceDesk](https://github.com/tylerthomas-dev/service-desk)** | IT requests get lost in email and chat; nobody can see the queue | Next.js · React · TypeScript · PostgreSQL · REST API · server-enforced status workflow · optimistic concurrency (409) · enums, CHECK constraints, indexes · integration tests against real PostgreSQL in CI |
+| 02 | **[RequestFlow](https://github.com/tylerthomas-dev/request-flow)** | Small purchases wait on the same approvals as big ones | Next.js · TypeScript · PostgreSQL · Tailwind · under-$100 auto-approval · append-only audit trail in the same transaction · money as integer cents · race-safe approvals · Vitest in CI |
+
+### Data & analytics demos (this repo, synthetic data)
+
+No employer data, systems or code are used.
 
 | | Project | Business question | Highlights |
 |---|---|---|---|
-| 01 | **[Supply Chain Intelligence Dashboard](projects/supply-chain/)** · [live](https://tylerthomas-dev.github.io/projects/supply-chain/) | Why are orders late? | 10,000 reproducible orders · SQL star schema with CTEs and window functions · finding: low stock causes 39% of late deliveries · live filters and CSV export |
-| 02 | **[Automated Data Quality & ETL Engine](projects/data-quality/)** · [live](https://tylerthomas-dev.github.io/projects/data-quality/) | How do we stop bad data reaching reporting? | Nothing changed or dropped silently · safe fixes logged, the rest rejected with reasons · pandas twin with **JS ↔ Python parity tests** |
-| 03 | **[A/B Testing & Product Analytics Lab](projects/ab-testing/)** · [live](https://tylerthomas-dev.github.io/projects/ab-testing/) | Should we ship the new checkout? | z-test, confidence interval and sample size in JS and Python · four clear outcomes separating *real* from *worth shipping* · SQL over messy event logs |
+| 03 | **[Supply Chain Intelligence Dashboard](projects/supply-chain/)** · [live](https://tylerthomas-dev.github.io/projects/supply-chain/) | Why are orders late? | 10,000 reproducible orders · SQL star schema with CTEs and window functions · finding: low stock causes 39% of late deliveries · live filters and CSV export |
+| 04 | **[Automated Data Quality & ETL Engine](projects/data-quality/)** · [live](https://tylerthomas-dev.github.io/projects/data-quality/) | How do we stop bad data reaching reporting? | Nothing changed or dropped silently · safe fixes logged, the rest rejected with reasons · pandas twin with **JS ↔ Python parity tests** |
+| 05 | **[A/B Testing & Product Analytics Lab](projects/ab-testing/)** · [live](https://tylerthomas-dev.github.io/projects/ab-testing/) | Should we ship the new checkout? | z-test, confidence interval and sample size in JS and Python · four clear outcomes separating *real* from *worth shipping* · SQL over messy event logs |
 
 | Supply chain | Data quality | A/B testing |
 |---|---|---|
@@ -58,7 +67,7 @@ Content-Security-Policy that allows only same-origin resources, with inline scri
 │   ├── css/                   # styles.css (design system), project.css, resume.css
 │   ├── js/                    # main.js, site.js, animations.js, charts.js, previews.js
 │   ├── vendor/                # chart.umd.min.js
-│   ├── fonts/  images/  resume/
+│   ├── fonts/  images/  resume/   # images/projects: ServiceDesk & RequestFlow screenshots
 ├── projects/
 │   ├── supply-chain/          # index.html, dashboard.js, metrics.js, generate_data.py, analysis.sql, run_analysis.py, RESULTS.md
 │   ├── data-quality/          # index.html, app.js, validator.js, etl_engine.py, sample_data.csv

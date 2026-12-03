@@ -28,6 +28,11 @@
 .r-job + .r-job { margin-top: 9px; }
 .r-job__head, .r-line { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .r-job__head h3 { font-size: 10.2pt; font-weight: 700; color: #0b0f17; letter-spacing: 0; }
+.r-job__head a { font-size: 9pt; white-space: nowrap; }
+.r-job__sub { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 9.6pt; color: #283044; font-weight: 600; }
+.r-job__sub span:last-child { font-weight: 400; color: #4a5266; }
+.r-stack { font-weight: 400; color: #4a5266; }
+.r-certs { list-style: disc; }
 .r-job__head span, .r-line > span:last-child { font-size: 9.4pt; color: #4a5266; white-space: nowrap; }
 .r-sheet ul { margin-top: 4px; padding-left: 16px; }
 .r-sheet li + li { margin-top: 2px; }
@@ -52,3 +57,4 @@
   .r-sheet a { color: #2f4be0; text-decoration: none; }
   .r-job, .r-sheet section { break-inside: avoid; }
 }
+.r-contact + .r-contact { margin-top: 2px; }
